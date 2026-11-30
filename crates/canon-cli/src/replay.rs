@@ -1633,8 +1633,11 @@ mod tests {
             let raw = std::fs::read_to_string(&f).expect("ledger");
             let (acts, labels) = load_acts(&raw).unwrap_or_else(|e| panic!("{}: {e}", f.display()));
             for a in &acts {
+                // The project's own canon grows: a line written since may set
+                // a knob, and that one is v4 by right.
                 assert!(
-                    a.v < canon_core::FORMAT_VERSION,
+                    a.v < canon_core::FORMAT_VERSION
+                        || a.kind.min_version() == canon_core::FORMAT_VERSION,
                     "{}: {} is v{} and sets no knob",
                     f.display(),
                     a.id,
