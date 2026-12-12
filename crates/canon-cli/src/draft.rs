@@ -2266,23 +2266,22 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
     if fresh.len() < 2 {
         return 0;
     }
-    eprintln!("looking for tensions in what you just accepted…");
-    match tensions::detect(&r.client, &fresh) {
-        Ok(found) => {
-            let (open, settled) = tensions::unsettled(&canon, found);
-            if !open.is_empty() {
-                println!("\nYou already disagree with yourself:\n");
-            }
-            print!("{}", tensions::render(&canon, &open, settled));
-        }
-        // The commitments are written and safe; only the closing report
-        // failed. Say which, rather than implying the accepts were lost.
-        Err(e) => {
-            eprintln!("commitments were written. The tensions pass could not run: {e}");
-            return e.exit_code();
-        }
+    // What canon already says about what was just accepted, asked of the
+    // judge as `canon conflicts` asks it.
+    let Some(command) = crate::judge::configured(r.dir) else {
+        eprintln!("not checked against the rest of the canon: no judge configured (canon config set judge \"<command>\")");
+        return 0;
+    };
+    let (flags, text, unjudged) = crate::judge::sweep(&canon, &fresh, &command);
+    if !flags.is_empty() {
+        println!("\nYou already disagree with yourself:\n");
     }
-    0
+    print!("{text}");
+    if unjudged {
+        3
+    } else {
+        0
+    }
 }
 
 /// The extra context must come from the same recorded chunk as the quotation.

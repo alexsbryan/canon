@@ -378,10 +378,13 @@ against still exists.
 
 ### "Two of our rules contradict"
 
-Finding them needs a model:
+Finding them needs a judge, a program you name that asks a model
+([contrib/](../contrib/README.md) has one for any decision model). With one
+set, `add` and `amend` also say which rules a new one changes or conflicts with:
 
 ```sh
-canon conflicts          # (needs a model)
+canon config set judge "python3 /path/to/contrib/judge-decision"
+canon conflicts          # every live rule against the rules nearest it
 ```
 
 Deciding what to do about one does not. A contradiction you are carrying on

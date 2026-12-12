@@ -23,6 +23,7 @@ mod identify;
 #[cfg(test)]
 #[path = "../tests/jargon/mod.rs"]
 mod jargon;
+mod judge;
 mod lineage;
 mod locate;
 mod mcp;
@@ -208,7 +209,7 @@ COPYING                     (git optional; only adopt --rebase needs a model)
 
 RULING                                        (needs an endpoint)
   check \"<proposal>\"                     how a proposal stands (personal: stakes)
-  conflicts                              rules of yours that conflict
+  conflicts                              rules of yours that conflict (needs a judge)
   draft --from <paths>                   propose rules from loose notes
         --from -                         read the document from stdin
         --as <name>                      what to call it in the citations
@@ -228,6 +229,8 @@ CONFIGURE
   config set endpoint <url>              any OpenAI-compatible server
   config set model <name>                model name to send (default: local)
   config set extract_model <name>        a different slot for extraction only
+  config set judge \"<command>\"           says what a new rule changes or conflicts
+                                         with, at add, amend and conflicts
 
 FLAGS
   --json          machine-readable on stdout; logs go to stderr
@@ -242,6 +245,7 @@ ENVIRONMENT
   CANON_DIR        use this canon instead of searching upward
   CANON_ENDPOINT   override the configured endpoint for one run
   CANON_MODEL      override the configured model for one run
+  CANON_JUDGE      override the configured judge for one run
   CANON_API_KEY    sent as a bearer token, for an endpoint that needs one
 ";
 

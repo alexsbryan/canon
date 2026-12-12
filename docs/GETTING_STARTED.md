@@ -331,6 +331,10 @@ canon check "convert the spare room into a studio"   # what does this run agains
 canon conflicts                                       # which of our rules conflict?
 ```
 
+`conflicts` asks a judge, a program you name with `canon config set judge`
+([contrib/](../contrib/README.md)). With one set, `add` and `amend` also say what
+the canon already holds about the new rule.
+
 ## Later: decide how you decide
 
 Worth doing after a few weeks, not on day one. A rule about the hall is

@@ -140,7 +140,7 @@ new name; name a backup key too if that would hurt.
 | What it does | Example |
 |---|---|
 | Re-decide your own history under a different rule | `canon replay --rulings consent --brief` |
-| Where your commitments conflict *model* | `canon conflicts` |
+| Where your commitments conflict *judge* ([contrib/](../contrib/README.md)) | `canon conflicts` |
 | How a proposal stands with the rules you have *model* | `canon check "Guests may stay a week."` |
 | The ledger checked against git — append-only, not backdated | `canon witness` |
 | What is guarding the ledger, and what each guard cannot see | `canon guard show` |

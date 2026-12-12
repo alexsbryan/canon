@@ -1275,9 +1275,11 @@ fn a_run_that_barely_compared_anything_is_not_a_measurement() {
 // Passing here does not mean the sweep succeeds; failing here means it
 // cannot, and no sweep should be paid for.
 //
-// It runs the SHIPPED path and adds no production code: a canon holding
-// exactly two commitments is at or below `BATCH`, so `canon tensions` makes
-// exactly one comparison pass over exactly that pair.
+// It ran the SHIPPED path and added no production code: a canon holding
+// exactly two commitments was at or below `BATCH`, so `canon tensions` made
+// exactly one comparison pass over exactly that pair. Since the judge
+// (judge.rs), `canon conflicts` asks the configured judge instead, so this
+// now measures that judge, not draft's comparison stage.
 
 /// How many of the eleven supersessions must be visible two-up before a
 /// sweep is worth its six hours.

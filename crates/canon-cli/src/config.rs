@@ -26,16 +26,20 @@ pub enum Key {
     /// recovered by any later stage). The other five get a key when a
     /// measurement asks for one.
     ExtractModel,
+    /// The program that says how a new rule relates to the rules near it
+    /// (`similar::relate`): canon writes JSON to its stdin and reads its lines.
+    Judge,
 }
 
 impl Key {
-    pub const ALL: [Key; 3] = [Key::Endpoint, Key::Model, Key::ExtractModel];
+    pub const ALL: [Key; 4] = [Key::Endpoint, Key::Model, Key::ExtractModel, Key::Judge];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Key::Endpoint => "endpoint",
             Key::Model => "model",
             Key::ExtractModel => "extract_model",
+            Key::Judge => "judge",
         }
     }
 
@@ -45,6 +49,7 @@ impl Key {
             Key::Endpoint => "CANON_ENDPOINT",
             Key::Model => "CANON_MODEL",
             Key::ExtractModel => "CANON_EXTRACT_MODEL",
+            Key::Judge => "CANON_JUDGE",
         }
     }
 
@@ -113,6 +118,7 @@ pub struct Config {
     pub endpoint: Option<String>,
     pub model: Option<String>,
     pub extract_model: Option<String>,
+    pub judge: Option<String>,
 }
 
 impl Config {
@@ -121,6 +127,7 @@ impl Config {
             Key::Endpoint => self.endpoint.as_deref(),
             Key::Model => self.model.as_deref(),
             Key::ExtractModel => self.extract_model.as_deref(),
+            Key::Judge => self.judge.as_deref(),
         }
     }
 
@@ -129,6 +136,7 @@ impl Config {
             Key::Endpoint => &mut self.endpoint,
             Key::Model => &mut self.model,
             Key::ExtractModel => &mut self.extract_model,
+            Key::Judge => &mut self.judge,
         };
         *slot = Some(value);
     }

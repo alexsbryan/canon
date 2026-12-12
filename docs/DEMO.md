@@ -51,7 +51,7 @@ Four cards, one line each. Say the rest.
 | 2 | the agent reads Article I live; four rules cite lines 3–8 | `canon draft --dry-run --max-chunks 1 --from …` | **yes** |
 | 2, cont. | the whole document from the recording of the same command; six kept by hand | `canon draft --replay <run>` · `canon list` | recorded |
 | 3 | ask the house a question; its own rules answer, and find act 1's pair | `canon check "…"` | **yes** |
-| 4 | ask where the house disagrees with itself | `canon conflicts` | **yes** |
+| 4 | ask where the house disagrees with itself | `canon conflicts`, judged by `contrib/judge-decision` | **yes** |
 | — | **the turn** — everything that read went through a model. Pull the cable out. | | |
 | 5 | the people decide: carry it knowingly, then ask why | `canon accept a b -m "…"` · `canon why b` | no |
 | | **Part two. A member.** | | |

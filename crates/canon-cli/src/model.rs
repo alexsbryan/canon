@@ -28,9 +28,10 @@ use serde_json::Value;
 use crate::config::{self, ApiKey, Config};
 
 /// How long to wait for a completion. Local models on modest hardware take
-/// tens of seconds for a tensions call over thirty commitments; the default
+/// tens of seconds for a tensions call over thirty commitments, and the judge
+/// (`judge::ask`) gets the same wait; the default
 /// exists so a slow answer is not mistaken for a hung one.
-const READ_TIMEOUT_SECS: u64 = 600;
+pub(crate) const READ_TIMEOUT_SECS: u64 = 600;
 const CONNECT_TIMEOUT_SECS: u64 = 10;
 
 /// Endpoint error bodies can be enormous (some servers echo the request).

@@ -9,6 +9,19 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Added
 
+- A judge: `canon config set judge "<command>"` (or `CANON_JUDGE`) names a
+  program canon asks how a rule relates to the rules near it. After `add` and
+  `amend` write a rule, canon picks the 5 live or proposed rules nearest it
+  in its area and the areas above, by shared words, asks the judge about
+  them all at once, and prints each rule it says the new one changes,
+  conflicts with or repeats, with `canon amend`, `canon accept` and `canon
+  dismiss` to settle it. A pair already accepted or dismissed is not asked
+  again. With no judge set, canon says it did not check, never that nothing
+  conflicts. A judge that fails, times out or gives no usable answer leaves
+  its pairs could-not-judge, and the rule is written all the same.
+  `contrib/judge-decision` is a judge for any decision model on llama.cpp's
+  `/v1/systemone`.
+
 - `canon close <area> -m "<why>"` ends an area's work in one command. It
   writes a `silence` about `area <name>` and one `repeal` for every rule and
   proposal still live in the area or below it, each naming that silence, so
@@ -22,6 +35,16 @@ renames that heading to the version, and its section becomes the release notes
   reaches a closed area later, through a merge, is flagged under `canon
   list`, and running the close again takes just those rules. Every act it
   writes is one canon 0.7.0 already reads; no record reads differently.
+
+### Changed
+
+- `canon conflicts` asks the judge instead of the endpoint: each live rule
+  against the rules nearest it, each pair once. It needs a judge set, and
+  exits 3 when there is none or any pair could not be judged. `--json` lists
+  each flag as `a`, `b`, `relation` and `p`. `--allow-remote` is still
+  accepted and does nothing here. The closing check after a `draft` review
+  asks the judge the same way; `draft --dry-run` still compares its
+  candidates through the endpoint, as before.
 
 ## 0.7.0 — 2026-11-10
 

@@ -1,23 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-//! `canon tensions` — where your own commitments pull against each other.
+//! `draft`'s comparison stage — where the candidates a draft found pull
+//! against each other. (`canon conflicts` asks the judge instead: judge.rs.)
 //!
-//! One call, every live commitment in context. That is affordable because a
+//! One call, every candidate in context. That is affordable because a
 //! canon is small by design: thirty commitments is under two thousand tokens,
 //! so all-pairs comparison needs no retrieval and no candidate enumerator.
 //! Past roughly a hundred it stops being affordable, and that limit is stated
 //! in the spec rather than discovered by a user.
 //!
-//! **What comes back is a proposal, not a ruling.** Every pair is minted as
-//! [`Disposition::Open`] and nothing is written to the log: a tension becomes
-//! a fact about the canon only when a person runs `accept` or `dismiss`.
-//! Pairs already ruled on are filtered out through [`Canon::is_settled`], so
-//! a decision someone already made is never re-served as news.
+//! **What comes back is a proposal, not a ruling.** It goes into the draft's
+//! run record and nothing is written to the log.
 
-use crate::cmds::or_fail;
-use canon_core::{ActId, Canon, Commitment, Conflict, Disposition};
 use serde::{Deserialize, Serialize};
 
-use crate::model::{self, Client, ModelError, Schema};
+use crate::model::{Client, ModelError, Schema};
 
 const SYSTEM: &str = "\
 You compare normative commitments and find genuine tensions.
@@ -413,133 +409,6 @@ fn one_pass(client: &Client, texts: &[&str], idx: &[usize]) -> Result<Vec<Propos
         }
     }
     Ok(out)
-}
-
-/// Find tensions among commitments that already have ids.
-pub fn detect(client: &Client, commitments: &[&Commitment]) -> Result<Vec<Conflict>, ModelError> {
-    let texts: Vec<&str> = commitments.iter().map(|c| c.text()).collect();
-    Ok(detect_over(client, &texts)?
-        .pairs
-        .into_iter()
-        .map(|p| Conflict {
-            a: commitments[p.a].id().clone(),
-            b: commitments[p.b].id().clone(),
-            // `at: 0` because nothing happened: no act was written, so there
-            // is no moment to record. The fold never mints this.
-            at: 0,
-            disposition: Disposition::Open { reason: p.reason },
-        })
-        .collect())
-}
-
-/// Drop pairs someone already ruled on. Returns `(open, settled_count)`.
-pub fn unsettled(canon: &Canon, found: Vec<Conflict>) -> (Vec<Conflict>, usize) {
-    let before = found.len();
-    let open: Vec<Conflict> = found
-        .into_iter()
-        .filter(|c| !canon.is_settled(&c.a, &c.b))
-        .collect();
-    let settled = before - open.len();
-    (open, settled)
-}
-
-/// The shared rendering — `tensions` and the end of `draft` show the same
-/// thing, so they call the same code rather than drifting into two versions
-/// of it the way `why` once did.
-pub fn render(canon: &Canon, open: &[Conflict], settled: usize) -> String {
-    let mut out = String::new();
-    if open.is_empty() {
-        out.push_str("no tensions found.\n");
-        if settled > 0 {
-            out.push_str(&format!(
-                "  {settled} pair(s) were already ruled on and are not re-shown — `canon list --json` for them.\n"
-            ));
-        }
-        return out;
-    }
-    out.push_str(&format!(
-        "{} tension(s) — proposed, and nobody has ruled on them yet.\n\n",
-        open.len()
-    ));
-    let text = |id: &ActId| {
-        canon
-            .get(id)
-            .map(|c| c.text().to_string())
-            .unwrap_or_else(|| "(not in this canon)".into())
-    };
-    for c in open {
-        out.push_str(&format!(
-            "{}\n",
-            crate::wrap::hang(&format!("  {}  ", c.a), &text(&c.a))
-        ));
-        out.push_str(&format!(
-            "{}\n",
-            crate::wrap::hang(&format!("  {}  ", c.b), &text(&c.b))
-        ));
-        if let Disposition::Open { reason } = &c.disposition {
-            if !reason.is_empty() {
-                out.push_str(&format!("{}\n", crate::wrap::hang("  why: ", reason)));
-            }
-        }
-        out.push_str(&format!(
-            "  carry it knowingly:  canon accept {} {} -m \"<what this protects>\"\n",
-            c.a, c.b
-        ));
-        out.push_str(&format!(
-            "  or it is not one:    canon dismiss {} {}\n\n",
-            c.a, c.b
-        ));
-    }
-    if settled > 0 {
-        out.push_str(&format!(
-            "{settled} further pair(s) were already ruled on and are not re-shown.\n"
-        ));
-    }
-    out
-}
-
-pub fn run(args: &[String]) -> i32 {
-    let (dir, _, canon) = or_fail!(crate::cmds::load());
-    let live: Vec<&Commitment> = canon.active().collect();
-    let json = crate::cmds::has(args, "--json");
-    if live.len() < 2 {
-        if json {
-            println!("[]");
-        } else {
-            let profile = crate::profile::Profile::load(&dir).unwrap_or_default();
-            println!(
-                "fewer than two live {} — nothing to compare.",
-                profile.nouns()
-            );
-        }
-        return 0;
-    }
-    let client = match model::client_for(&dir, crate::cmds::has(args, "--allow-remote")) {
-        Ok(c) => c,
-        Err(e) => return model::report(e),
-    };
-    eprintln!(
-        "comparing {} commitments on {}",
-        live.len(),
-        client.describe()
-    );
-    let found = match detect(&client, &live) {
-        Ok(f) => f,
-        Err(e) => return model::report(e),
-    };
-    let (open, settled) = unsettled(&canon, found);
-    if json {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&open).unwrap_or_else(|_| "[]".into())
-        );
-    } else {
-        print!("{}", render(&canon, &open, settled));
-    }
-    // Exit 0 even when tensions are found: this is a report, not an
-    // adjudication. Exit 1 belongs to `check`, which rules on a proposal —
-    // and the personal profile must never emit it at all.
-    0
 }
 
 #[cfg(test)]
