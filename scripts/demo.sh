@@ -570,7 +570,9 @@ if [ -f "$FOUNDING" ]; then
   $CANON init --profile house >/dev/null
   first() { "$@" 2>&1 | awk 'NR==1{print $1}'; }
   NOV_ID=$(first $CANON add "$NOV"); SAME_ID=$(first $CANON add "$SAME")
-  export CANON_JUDGE="$FOUNDING_JUDGE"
+  # The run's recorded judge and vectors; the amend's text is recorded too
+  # (scripts/record-vectors.py --add), so every step here reads by meaning.
+  export CANON_JUDGE="$FOUNDING_JUDGE" CANON_EMBED="$FOUNDING_EMBED"
   run $CANON add "$DEC" 2>&1 | tee "$FDEMO/added"
   DEC_ID=$(grep -o '^can-[0-9a-f]*' "$FDEMO/added")
   hold
@@ -581,7 +583,7 @@ if [ -f "$FOUNDING" ]; then
   run $CANON dismiss "$DEC_ID" "$SAME_ID"
   say "Sweep again. A pair someone ruled on is never asked again."
   run $CANON conflicts
-  unset CANON_JUDGE
+  unset CANON_JUDGE CANON_EMBED
   wait_
 
   # ── close ─────────────────────────────────────────────────
