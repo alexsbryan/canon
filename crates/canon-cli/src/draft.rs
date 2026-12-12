@@ -1116,9 +1116,6 @@ pub struct Supported {
 /// canonicalise the same instant the same way, and a rule was refused for
 /// stating a time its own citation stated.
 pub fn support(client: &Client, candidates: Vec<Candidate>) -> Result<Supported, ModelError> {
-    if candidates.is_empty() {
-        return Ok(Supported::default());
-    }
     // **Only rules are read for quantities.** The guard asks whether a rule
     // states a number its citation does not, and a question or a silence
     // states no number to disagree about — putting them through it would
@@ -1126,15 +1123,7 @@ pub fn support(client: &Client, candidates: Vec<Candidate>) -> Result<Supported,
     // stray reading refuse an open question for a limit nobody claimed.
     let (rules, other): (Vec<Candidate>, Vec<Candidate>) =
         candidates.into_iter().partition(|c| c.kind == Kind::Rule);
-    if rules.is_empty() {
-        let quantities = vec![Vec::new(); other.len()];
-        return Ok(Supported {
-            candidates: other,
-            quantities,
-            dropped: Vec::new(),
-            unchecked: Vec::new(),
-        });
-    }
+    // No rules makes no call: `quantify_pairs` over no pairs asks nothing.
     // Each rule is read alongside its own citation, in one call, because the
     // canonical form the comparison depends on is only agreed within a call.
     let pairs: Vec<(&str, &str)> = rules
