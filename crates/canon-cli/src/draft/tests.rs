@@ -1791,3 +1791,42 @@ fn rerecord_judged_runs() {
         std::fs::write(&path, serde_json::to_string_pretty(&run).unwrap()).unwrap();
     }
 }
+
+/// How many of the batched model's tensions (the `conflicts` rows of each
+/// fixtures/judge/draft table) a sweep's shortlist reaches at each K, and how
+/// many pairs that K sends the judge. No model; prints the curve that
+/// `similar::K_SWEEP` is chosen from.
+#[test]
+#[ignore = "prints a measurement: cargo test --bin canon shortlist_reach -- --ignored --nocapture"]
+fn shortlist_reach_by_k() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    for (run_path, name) in JUDGED_RUNS {
+        let raw = std::fs::read_to_string(fixtures.join(run_path)).unwrap();
+        let run: DraftRun<String> = serde_json::from_str(&raw).unwrap();
+        let table = std::fs::read_to_string(fixtures.join(format!("judge/draft/{name}.json")));
+        let table: serde_json::Value = serde_json::from_str(&table.unwrap()).unwrap();
+        let ids: Vec<String> = (0..run.kept.len()).map(|p| p.to_string()).collect();
+        let rules: Vec<crate::similar::Rule> = (run.kept.iter().zip(&ids))
+            .filter(|(i, _)| run.candidates[**i].kind.bears())
+            .map(|(i, id)| crate::similar::Rule {
+                id,
+                text: &run.candidates[*i].text,
+                area: None,
+                status: "proposed",
+            })
+            .collect();
+        let old: Vec<(&str, &str)> = (table["pairs"].as_array().unwrap().iter())
+            .map(|p| (p["new"].as_str().unwrap(), p["old"].as_str().unwrap()))
+            .collect();
+        print!("{name}: {} rules, {} old pairs;", rules.len(), old.len());
+        for k in [5, 10, 20, 40] {
+            let (pairs, _) = crate::similar::shortlist(&rules, &rules, k, &[], |_, _| false);
+            let texts: std::collections::BTreeSet<(&str, &str)> = (pairs.iter())
+                .flat_map(|(n, o)| [(n.text, o.text), (o.text, n.text)])
+                .collect();
+            let reached = old.iter().filter(|p| texts.contains(*p)).count();
+            print!("  K={k}: {reached} reached, {} pairs", pairs.len());
+        }
+        println!();
+    }
+}

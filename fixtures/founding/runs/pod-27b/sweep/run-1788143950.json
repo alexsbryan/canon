@@ -3361,18 +3361,58 @@
   ],
   "tensions": [
     {
-      "a": 4,
-      "b": 3,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
       "a": 5,
       "b": 4,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
+      "a": 4,
+      "b": 3,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 42,
+      "b": 6,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 48,
+      "b": 10,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 42,
+      "b": 12,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 57,
+      "b": 12,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
       "a": 16,
       "b": 15,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 89,
+      "b": 15,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 274,
+      "b": 16,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 282,
+      "b": 16,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 18,
+      "b": 17,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3386,13 +3426,13 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 21,
-      "b": 16,
+      "a": 63,
+      "b": 23,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 23,
-      "b": 12,
+      "a": 305,
+      "b": 26,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3401,43 +3441,13 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
+      "a": 81,
+      "b": 29,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
       "a": 33,
       "b": 32,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 33,
-      "b": 12,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 36,
-      "b": 12,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 38,
-      "b": 37,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 41,
-      "b": 38,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 42,
-      "b": 12,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 48,
-      "b": 43,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 48,
-      "b": 10,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3446,28 +3456,38 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 50,
+      "a": 165,
+      "b": 33,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 151,
+      "b": 34,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 152,
+      "b": 36,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 125,
       "b": 37,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 50,
-      "b": 10,
+      "a": 160,
+      "b": 37,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 62,
-      "b": 61,
+      "a": 38,
+      "b": 37,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 66,
-      "b": 65,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 70,
-      "b": 43,
+      "a": 42,
+      "b": 37,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3476,23 +3496,143 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
+      "a": 41,
+      "b": 38,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 70,
+      "b": 43,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 48,
+      "b": 43,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 136,
+      "b": 43,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 153,
+      "b": 43,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 60,
+      "b": 44,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 61,
+      "b": 45,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 50,
+      "b": 37,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 149,
+      "b": 50,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 160,
+      "b": 50,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 50,
+      "b": 10,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 58,
+      "b": 50,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 58,
+      "b": 57,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 62,
+      "b": 61,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 139,
+      "b": 62,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 168,
+      "b": 64,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 305,
+      "b": 64,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 66,
+      "b": 65,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 67,
+      "b": 38,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 68,
+      "b": 12,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 71,
+      "b": 70,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
       "a": 77,
       "b": 76,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 81,
-      "b": 29,
+      "a": 286,
+      "b": 86,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 89,
-      "b": 15,
+      "a": 275,
+      "b": 89,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 308,
+      "b": 91,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 285,
+      "b": 94,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
       "a": 94,
       "b": 29,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 287,
+      "b": 96,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3506,13 +3646,18 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
+      "a": 295,
+      "b": 105,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
       "a": 105,
       "b": 23,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 125,
-      "b": 37,
+      "a": 278,
+      "b": 124,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3536,11 +3681,6 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 136,
-      "b": 43,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
       "a": 138,
       "b": 67,
       "reason": "the judge: this conflicts with that (p 0.90)"
@@ -3552,22 +3692,12 @@
     },
     {
       "a": 139,
-      "b": 62,
+      "b": 61,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 149,
-      "b": 50,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 151,
-      "b": 34,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 152,
-      "b": 36,
+      "a": 288,
+      "b": 144,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3576,13 +3706,8 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 153,
-      "b": 43,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 160,
-      "b": 37,
+      "a": 152,
+      "b": 10,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3597,32 +3722,7 @@
     },
     {
       "a": 165,
-      "b": 33,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 168,
-      "b": 64,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 189,
-      "b": 60,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 208,
-      "b": 81,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 209,
-      "b": 81,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 254,
-      "b": 169,
+      "b": 164,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3646,38 +3746,48 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
+      "a": 270,
+      "b": 173,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 277,
+      "b": 179,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 189,
+      "b": 60,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
       "a": 274,
       "b": 203,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 274,
-      "b": 16,
+      "a": 207,
+      "b": 58,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 275,
-      "b": 89,
+      "a": 208,
+      "b": 81,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 278,
-      "b": 124,
+      "a": 209,
+      "b": 81,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 285,
-      "b": 94,
+      "a": 254,
+      "b": 169,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 286,
-      "b": 86,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 287,
-      "b": 96,
+      "a": 321,
+      "b": 276,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3686,13 +3796,8 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 293,
-      "b": 64,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 295,
-      "b": 105,
+      "a": 306,
+      "b": 290,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3701,8 +3806,8 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 301,
-      "b": 82,
+      "a": 293,
+      "b": 64,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3711,32 +3816,17 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 305,
-      "b": 64,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 306,
-      "b": 290,
+      "a": 301,
+      "b": 82,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
       "a": 306,
       "b": 303,
       "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 308,
-      "b": 91,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 321,
-      "b": 276,
-      "reason": "the judge: this conflicts with that (p 0.90)"
     }
   ],
-  "tension_pairs": 1585,
+  "tension_pairs": 2557,
   "tape": [
     {
       "path": "chat/completions",

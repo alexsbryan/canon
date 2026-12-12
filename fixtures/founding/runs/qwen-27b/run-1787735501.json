@@ -3392,18 +3392,18 @@
   ],
   "tensions": [
     {
-      "a": 3,
-      "b": 2,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
       "a": 4,
       "b": 3,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 13,
-      "b": 4,
+      "a": 3,
+      "b": 2,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 55,
+      "b": 12,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3427,8 +3427,13 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 39,
-      "b": 38,
+      "a": 104,
+      "b": 23,
+      "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 69,
+      "b": 23,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3437,18 +3442,13 @@
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
-      "a": 55,
-      "b": 12,
+      "a": 39,
+      "b": 38,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
       "a": 78,
       "b": 77,
-      "reason": "the judge: this conflicts with that (p 0.90)"
-    },
-    {
-      "a": 104,
-      "b": 23,
       "reason": "the judge: this conflicts with that (p 0.90)"
     },
     {
@@ -3460,9 +3460,14 @@
       "a": 275,
       "b": 274,
       "reason": "the judge: this conflicts with that (p 0.90)"
+    },
+    {
+      "a": 290,
+      "b": 82,
+      "reason": "the judge: this conflicts with that (p 0.90)"
     }
   ],
-  "tension_pairs": 1609,
+  "tension_pairs": 2649,
   "tape": [
     {
       "path": "chat/completions",

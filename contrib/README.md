@@ -14,7 +14,8 @@ canon config set judge "python3 /path/to/contrib/judge-decision"
 `JUDGE_ENDPOINT` names another server. The default is `http://127.0.0.1:9742`.
 `JUDGE_PARALLEL` sets how many pairs are asked at once. The default is 8; match
 it to the server's `--parallel` slots. canon runs the judge once per check,
-with every pair in it.
+with every pair in it. The adapter prints each answer as it arrives and sets no
+timeout of its own; canon stops a judge only after 10 minutes with no answer.
 
 Any program can be a judge. It reads `{"pairs": [{"new_id", "new", "old_id",
 "old", "area"}]}` on stdin and prints one `{"new_id", "old_id", "relation", "p"}`

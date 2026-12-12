@@ -6,14 +6,15 @@
 //! The wire, so any language can answer: canon runs the command once per
 //! check, writes `{"pairs": [{"new_id", "new", "old_id", "old", "area"}]}` to
 //! its stdin and reads JSON lines `{"new_id", "old_id", "relation", "p"}` from
-//! its stdout. A nonzero exit, no answer within [`model::READ_TIMEOUT_SECS`],
-//! or a line that does not parse makes the pairs it covers could-not-judge,
-//! reported, never a pass. `contrib/judge-decision` speaks it for any
+//! its stdout, each as its pair is done. A nonzero exit, a silence longer
+//! than [`model::READ_TIMEOUT_SECS`], or a line that does not parse makes the
+//! pairs left without an answer could-not-judge, reported, never a pass. `contrib/judge-decision` speaks it for any
 //! decision model.
 
-use std::io::{Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 use canon_core::{ActId, Canon};
@@ -21,7 +22,7 @@ use canon_core::{ActId, Canon};
 use crate::cmds::or_fail;
 use crate::config::Config;
 use crate::model;
-use crate::similar::{self, Answer, JudgeError, Pair, Report, Rule};
+use crate::similar::{self, Answer, Answered, JudgeError, Pair, Report, Rule};
 
 /// What is printed instead of a verdict when nobody can answer. Never "no
 /// conflicts": that is said only when a judge did answer.
@@ -36,56 +37,66 @@ pub fn configured(dir: &Path) -> Option<String> {
 }
 
 /// Run the judge once over `pairs`. The command is split on whitespace and
-/// run directly, no shell, as `$PAGER` is in review.rs.
-pub fn ask(command: &str, pairs: &[Pair]) -> Result<Vec<Answer>, JudgeError> {
-    let fail = |e: String| JudgeError(format!("the judge `{command}` {e}"));
+/// run directly, no shell, as `$PAGER` is in review.rs. It may take as long as
+/// it likes while it keeps answering: only `silence` without a line stops it.
+pub fn ask(command: &str, pairs: &[Pair], silence: Duration) -> Answered {
+    let fail = |e: String| Some(JudgeError(format!("the judge `{command}` {e}")));
     let mut words = command.split_whitespace();
-    let mut child = Command::new(words.next().unwrap_or_default())
+    let spawned = Command::new(words.next().unwrap_or_default())
         .args(words)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|e| fail(format!("did not start: {e}")))?;
-    crate::term::progress(&format!("asking the judge about {} pair(s)…", pairs.len()));
+        .spawn();
+    let mut child = match spawned {
+        Ok(c) => c,
+        Err(e) => return (Vec::new(), fail(format!("did not start: {e}"))),
+    };
     let input = serde_json::json!({ "pairs": pairs }).to_string();
     // Written and read on their own threads, so a judge that answers before
     // it has read everything cannot deadlock against canon.
     let mut stdin = child.stdin.take();
     std::thread::spawn(move || stdin.as_mut().map(|s| s.write_all(input.as_bytes())));
-    let mut stdout = child.stdout.take();
-    let read = std::thread::spawn(move || {
-        let mut s = String::new();
-        stdout.as_mut().map(|o| o.read_to_string(&mut s));
-        s
+    let (tx, lines) = std::sync::mpsc::channel();
+    let stdout = child.stdout.take();
+    std::thread::spawn(move || {
+        let lines = stdout.into_iter().flat_map(|o| BufReader::new(o).lines());
+        lines.map_while(Result::ok).try_for_each(|l| tx.send(l))
     });
-    let start = Instant::now();
-    let mut shown = 0;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) => {}
-            Err(e) => return Err(fail(format!("could not be waited on: {e}"))),
+    let (mut got, m) = (Vec::new(), pairs.len());
+    let mut heard = Instant::now();
+    crate::term::progress(&format!("0 of {m} pairs judged…"));
+    loop {
+        match lines.recv_timeout(Duration::from_secs(1)) {
+            Ok(line) => {
+                got.extend(serde_json::from_str::<Answer>(&line).ok());
+                // At most a line a second, so a log of a long sweep stays readable.
+                if heard.elapsed().as_secs() >= 1 || got.len() == m {
+                    crate::term::progress(&format!("{} of {m} pairs judged…", got.len()));
+                }
+                heard = Instant::now();
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+            Err(RecvTimeoutError::Timeout) => {
+                let quiet = heard.elapsed().as_secs();
+                if quiet >= silence.as_secs() {
+                    let _ = child.kill();
+                    return (got, fail(format!("went silent for {quiet}s")));
+                }
+                // A line every five seconds of quiet, so a wait is seen.
+                if quiet > 0 && quiet.is_multiple_of(5) {
+                    let n = got.len();
+                    crate::term::progress(&format!(
+                        "{n} of {m} pairs judged, {quiet}s since the last…"
+                    ));
+                }
+            }
         }
-        let waited = start.elapsed().as_secs();
-        if waited >= model::READ_TIMEOUT_SECS {
-            let _ = child.kill();
-            return Err(fail(format!("gave no answer in {waited}s")));
-        }
-        // A line every five seconds, so a slow judge is seen to be waited on.
-        if waited >= shown + 5 {
-            shown = waited;
-            crate::term::progress(&format!("still waiting on the judge ({waited}s)…"));
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    };
-    if !status.success() {
-        return Err(fail(format!("exited with {status}")));
     }
-    let out = read.join().unwrap_or_default();
-    Ok(out
-        .lines()
-        .filter_map(|l| serde_json::from_str(l).ok())
-        .collect())
+    match child.wait() {
+        Ok(status) if status.success() => (got, None),
+        Ok(status) => (got, fail(format!("exited with {status}"))),
+        Err(e) => (got, fail(format!("could not be waited on: {e}"))),
+    }
 }
 
 /// What the judge said, for a person: each flag with the ways out, then what
@@ -121,11 +132,13 @@ pub fn render(report: &Report) -> String {
 pub fn sweep<'a>(
     rules: &[Rule<'a>],
     news: &[Rule<'a>],
+    k: usize,
     skip: &[&str],
     settled: impl Fn(&str, &str) -> bool,
     command: &str,
 ) -> Report<'a> {
-    let report = similar::relate(rules, news, skip, settled, |p| ask(command, p));
+    let silence = Duration::from_secs(model::READ_TIMEOUT_SECS);
+    let report = similar::relate(rules, news, k, skip, settled, |p| ask(command, p, silence));
     let (asked, flags) = (report.asked.len(), report.flags.len());
     let unjudged = report.unjudged.len();
     crate::term::done(&match asked {
@@ -156,7 +169,14 @@ pub fn after_write(dir: &Path, id: &ActId, skip: &[&str]) {
     let Some(new) = rules.iter().find(|r| r.id == id.as_str()) else {
         return;
     };
-    let report = sweep(&rules, &[*new], skip, settled_in(&canon), &command);
+    let report = sweep(
+        &rules,
+        &[*new],
+        similar::K_ADD,
+        skip,
+        settled_in(&canon),
+        &command,
+    );
     eprint!("{}", render(&report));
 }
 
@@ -175,7 +195,14 @@ pub fn check(dir: &Path, canon: &Canon, ids: Option<&[&ActId]>, json: bool) -> i
         .filter(|r| ids.is_none_or(|ids| ids.iter().any(|i| i.as_str() == r.id)))
         .copied()
         .collect();
-    let report = sweep(&rules, &news, &[], settled_in(canon), &command);
+    let report = sweep(
+        &rules,
+        &news,
+        similar::K_SWEEP,
+        &[],
+        settled_in(canon),
+        &command,
+    );
     if json {
         let rows: Vec<_> = (report.flags.iter())
             .map(|f| serde_json::json!({ "a": f.new.id, "b": f.old.id, "relation": f.relation, "p": f.p }))
@@ -196,4 +223,46 @@ pub fn check(dir: &Path, canon: &Canon, ids: Option<&[&ActId]>, json: bool) -> i
 pub fn conflicts(args: &[String]) -> i32 {
     let (dir, _, canon) = or_fail!(crate::cmds::load());
     check(&dir, &canon, None, crate::cmds::has(args, "--json"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// fixtures/judge/fake-judge in `mode`, over four pairs, with a three-second
+    /// silence limit: wide of the 1.2 s between `slow`'s lines, under load too.
+    fn asked(mode: &str) -> Answered {
+        let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/judge/fake-judge");
+        let olds = ["a", "b", "c", "d"];
+        let pairs: Vec<Pair> = (olds.iter())
+            .map(|old| Pair {
+                new_id: "n",
+                new: "N",
+                old_id: old,
+                old,
+                area: None,
+            })
+            .collect();
+        ask(
+            &format!("python3 {} {mode}", fake.display()),
+            &pairs,
+            Duration::from_secs(3),
+        )
+    }
+
+    #[test]
+    fn a_judge_that_keeps_answering_may_take_longer_than_the_silence_limit() {
+        // Four lines 1.2 s apart: 3.6 s in all, past the 3 s silence limit.
+        let (got, stopped) = asked("slow");
+        assert_eq!(stopped, None);
+        assert_eq!(got.len(), 4, "{got:?}");
+    }
+
+    #[test]
+    fn a_judge_that_goes_silent_is_stopped_and_keeps_what_it_said() {
+        let (got, stopped) = asked("silent");
+        assert_eq!(got.len(), 1, "{got:?}");
+        let why = stopped.expect("a silence stops it").0;
+        assert!(why.contains("went silent"), "{why}");
+    }
 }

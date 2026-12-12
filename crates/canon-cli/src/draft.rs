@@ -664,7 +664,14 @@ pub fn judged<Q>(
             status: "proposed",
         })
         .collect();
-    let report = crate::judge::sweep(&rules, &rules, &[], |_, _| false, command);
+    let report = crate::judge::sweep(
+        &rules,
+        &rules,
+        crate::similar::K_SWEEP,
+        &[],
+        |_, _| false,
+        command,
+    );
     let at = |r: &crate::similar::Rule| r.id.parse().expect("ids are kept positions");
     let found = (report.flags.iter())
         .map(|f| RunTension {

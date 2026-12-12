@@ -9,7 +9,7 @@
 //! three shared words and four-fifths of the shorter text, because a false
 //! warning costs a line and a missed one costs a duplicate rule.
 //!
-//! **The shortlist** is the top [`K`] of the same ranking, kept to the new
+//! **The shortlist** is the top [`K_ADD`] (or [`K_SWEEP`]) of the same ranking, kept to the new
 //! rule's area and the areas above it, and [`relate`] asks a judge about all
 //! of them at once. The judge is a program the person names (`judge.rs`);
 //! what comes back is a proposal, never an act. A pair is ruled on only by a
@@ -21,10 +21,23 @@ use std::collections::BTreeSet;
 use canon_core::{Canon, Scope, Status};
 use serde::{Deserialize, Serialize};
 
-/// How many nearby rules one rule is judged against. Replaying svrngs's 19
-/// supersedes, the replaced rule was in this top 5 19 times of 19
-/// (svrn-docs canon-conflict-check/README.md).
-pub const K: usize = 5;
+/// How many nearby rules a rule just added or amended is judged against.
+/// Replaying svrngs's 19 supersedes, the replaced rule was in this top 5 19
+/// times of 19 (svrn-docs canon-conflict-check/README.md).
+pub const K_ADD: usize = 5;
+
+/// How many nearby rules each rule of a sweep (`conflicts`, `draft`) is judged
+/// against. Of the batched model's tensions in the fixture runs, the shortlist
+/// reaches (draft::tests::shortlist_reach_by_k), as reached/old at pairs sent:
+///   K   maple-house 46 rules   founding pod-27b 324   founding qwen-27b 330
+///   5     6/12 at  165           67/283 at 1283          11/79 at 1318
+///  10     9/12 at  305           93/283 at 2557          15/79 at 2649
+///  20    10/12 at  544          134/283 at 5098          21/79 at 5251
+///  40    10/12 at  676          156/283 at 9736          30/79 at 9965
+/// 10: most of the house's pairs at about 8 per rule, 5 minutes per 100 rules
+/// at the 2.5 pairs/s measured live. No affordable K reaches most of the
+/// founding pairs: they share too few words, and that needs another signal.
+pub const K_SWEEP: usize = 10;
 
 /// The least probability a judge's answer needs before it is shown. A live
 /// Clef-Flash sweep of svrngs's canon gave 61 flags at p 0.50-0.92: those
@@ -144,10 +157,13 @@ pub struct Answer {
     pub p: f64,
 }
 
-/// Why the judge gave no answer at all: every pair it was asked is
+/// Why the judge stopped short: every pair it gave no answer for is
 /// could-not-judge, with this as the reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JudgeError(pub String);
+
+/// What a judge said before it finished, and why it stopped short if it did.
+pub type Answered = (Vec<Answer>, Option<JudgeError>);
 
 /// A pair the judge says is related, at or above [`THRESHOLD`].
 pub struct Flag<'a> {
@@ -169,18 +185,19 @@ pub struct Report<'a> {
     pub settled: usize,
 }
 
-/// Ask `judge` once about the shortlist of every rule in `news`: the [`K`]
-/// rules of `rules` nearest it, in its area or above. A pair is asked once,
-/// of the later rule in `news`; `skip` (the rule an amend replaces) and pairs
-/// `settled` already ruled on are never asked.
-pub fn relate<'a>(
+/// The pairs to ask about: for every rule in `news`, the `k` rules of `rules`
+/// nearest it, in its area or above. Each pair once, the later rule of `news`
+/// as the new one; `skip` (the rule an amend replaces) is never paired, and a
+/// pair `settled` already ruled on is counted instead of asked.
+pub fn shortlist<'a>(
     rules: &[Rule<'a>],
     news: &[Rule<'a>],
+    k: usize,
     skip: &[&str],
     settled: impl Fn(&str, &str) -> bool,
-    judge: impl FnOnce(&[Pair]) -> Result<Vec<Answer>, JudgeError>,
-) -> Report<'a> {
-    let mut report = Report::default();
+) -> (Vec<(Rule<'a>, Rule<'a>)>, usize) {
+    let (mut pairs, mut seen, mut ruled) = (Vec::new(), BTreeSet::new(), 0);
+    let at = |id: &str| news.iter().position(|n| n.id == id);
     for (i, new) in news.iter().enumerate() {
         let mut taken = 0;
         for near in ranked(rules, new.text) {
@@ -189,21 +206,43 @@ pub fn relate<'a>(
             let above = old
                 .area
                 .is_none_or(|a| new.area.is_some_and(|x| a.covers(x)));
-            let later = news[i + 1..].iter().any(|n| n.id == old.id);
-            if old.id == new.id || skip.contains(&old.id) || later || !above {
+            if old.id == new.id || skip.contains(&old.id) || !above {
                 continue;
             }
             if settled(new.id, old.id) {
-                report.settled += 1;
+                ruled += 1;
                 continue;
             }
-            report.asked.push((*new, old));
             taken += 1;
-            if taken == K {
+            if seen.insert((new.id.min(old.id), new.id.max(old.id))) {
+                pairs.push(match at(old.id) > Some(i) {
+                    true => (old, *new),
+                    false => (*new, old),
+                });
+            }
+            if taken == k {
                 break;
             }
         }
     }
+    (pairs, ruled)
+}
+
+/// Ask `judge` once about the [`shortlist`] of every rule in `news`.
+pub fn relate<'a>(
+    rules: &[Rule<'a>],
+    news: &[Rule<'a>],
+    k: usize,
+    skip: &[&str],
+    settled: impl Fn(&str, &str) -> bool,
+    judge: impl FnOnce(&[Pair]) -> Answered,
+) -> Report<'a> {
+    let (asked, settled) = shortlist(rules, news, k, skip, settled);
+    let mut report = Report {
+        asked,
+        settled,
+        ..Report::default()
+    };
     if report.asked.is_empty() {
         return report;
     }
@@ -218,13 +257,10 @@ pub fn relate<'a>(
             area: o.area.map(Scope::as_str),
         })
         .collect();
-    let answers = judge(&pairs);
+    let (answers, stopped) = judge(&pairs);
+    let missing = stopped.map_or("the judge gave no answer for it".into(), |e| e.0);
     for (new, old) in report.asked.clone() {
-        match answers
-            .as_ref()
-            .map_err(|e| e.0.clone())
-            .and_then(|all| verdict(all, new.id, old.id))
-        {
+        match verdict(&answers, new.id, old.id, &missing) {
             Err(why) => report.unjudged.push((new, old, why)),
             Ok((relation, p)) if relation != Relation::Unrelated && p >= THRESHOLD => {
                 report.flags.push(Flag {
@@ -241,11 +277,11 @@ pub fn relate<'a>(
 }
 
 /// The judge's answer for one pair, parsed, or why there is none.
-fn verdict(all: &[Answer], new: &str, old: &str) -> Result<(Relation, f64), String> {
+fn verdict(all: &[Answer], new: &str, old: &str, missing: &str) -> Result<(Relation, f64), String> {
     let a = all
         .iter()
         .find(|a| a.new_id == new && a.old_id == old)
-        .ok_or("the judge gave no answer for it")?;
+        .ok_or(missing)?;
     let relation = serde_json::from_value(a.relation.clone().into()).map_err(|_| {
         format!(
             "the judge answered `{}`, not changes, conflicts, repeats or unrelated",
@@ -336,11 +372,7 @@ mod tests {
     type Seen = (Vec<String>, Vec<(String, Relation)>, Vec<String>, usize);
 
     /// Run `relate` for `new`, recording which old ids the judge was asked.
-    fn run(
-        acts: Vec<Act>,
-        new: &ActId,
-        judge: impl Fn(&[Pair]) -> Result<Vec<Answer>, JudgeError>,
-    ) -> Seen {
+    fn run(acts: Vec<Act>, new: &ActId, judge: impl Fn(&[Pair]) -> Answered) -> Seen {
         let canon = Log::from_acts(acts).derive();
         let rules = rules(&canon);
         let news: Vec<Rule> = rules
@@ -350,7 +382,7 @@ mod tests {
             .collect();
         let settled = |a: &str, b: &str| canon.is_settled(&ActId::from_raw(a), &ActId::from_raw(b));
         let mut asked = Vec::new();
-        let report = relate(&rules, &news, &[], settled, |pairs| {
+        let report = relate(&rules, &news, K_ADD, &[], settled, |pairs| {
             asked = pairs.iter().map(|p| p.old_id.to_string()).collect();
             judge(pairs)
         });
@@ -365,13 +397,11 @@ mod tests {
         let acts = guests();
         let (first, new) = (acts[0].id.clone(), acts[3].id.clone());
         let (asked, flags, unjudged, _) = run(acts, &new, |pairs| {
-            Ok(pairs
-                .iter()
-                .map(|p| match p.old_id == first.as_str() {
-                    true => answer(p, "changes", 0.9),
-                    false => answer(p, "unrelated", 0.8),
-                })
-                .collect())
+            let all = pairs.iter().map(|p| match p.old_id == first.as_str() {
+                true => answer(p, "changes", 0.9),
+                false => answer(p, "unrelated", 0.8),
+            });
+            (all.collect(), None)
         });
         assert_eq!(asked.len(), 3, "{asked:?}");
         assert_eq!(flags, vec![(first.to_string(), Relation::Changes)]);
@@ -389,7 +419,10 @@ mod tests {
         };
         acts.push(Act::new(kind, 200, "human:alex"));
         let (asked, flags, _, settled) = run(acts, &new, |pairs| {
-            Ok(pairs.iter().map(|p| answer(p, "changes", 0.9)).collect())
+            (
+                pairs.iter().map(|p| answer(p, "changes", 0.9)).collect(),
+                None,
+            )
         });
         assert!(!asked.contains(&first.to_string()), "{asked:?}");
         assert!(flags.iter().all(|(id, _)| *id != first.as_str()));
@@ -401,10 +434,10 @@ mod tests {
         let acts = guests();
         let new = acts[3].id.clone();
         let (_, flags, unjudged, _) = run(acts, &new, |pairs| {
-            Ok(pairs
+            let all = pairs
                 .iter()
-                .map(|p| answer(p, "conflicts", THRESHOLD - 0.01))
-                .collect())
+                .map(|p| answer(p, "conflicts", THRESHOLD - 0.01));
+            (all.collect(), None)
         });
         assert!(flags.is_empty(), "{flags:?}");
         assert!(unjudged.is_empty());
@@ -417,10 +450,11 @@ mod tests {
         let (asked, flags, mut unjudged, _) = run(acts, &new, |pairs| {
             let of = |id: &ActId| pairs.iter().find(|p| p.old_id == id.as_str()).unwrap();
             // An unknown label, a p that is no probability, and no line at all.
-            Ok(vec![
+            let all = vec![
                 answer(of(&first), "contradicts", 0.99),
                 answer(of(&second), "unrelated", 2.0),
-            ])
+            ];
+            (all, None)
         });
         assert!(flags.is_empty(), "{flags:?}");
         unjudged.sort();
@@ -433,11 +467,26 @@ mod tests {
     fn a_failing_judge_leaves_every_pair_could_not_judge() {
         let acts = guests();
         let new = acts[3].id.clone();
-        let (asked, flags, unjudged, _) =
-            run(acts, &new, |_| Err(JudgeError("exited with 1".into())));
+        let (asked, flags, unjudged, _) = run(acts, &new, |_| {
+            (Vec::new(), Some(JudgeError("exited with 1".into())))
+        });
         assert!(flags.is_empty());
         assert_eq!(asked.len(), 3);
         assert_eq!(unjudged, asked);
+    }
+
+    #[test]
+    fn a_judge_that_stops_short_keeps_what_it_answered() {
+        let acts = guests();
+        let (first, new) = (acts[0].id.clone(), acts[3].id.clone());
+        let (asked, flags, unjudged, _) = run(acts, &new, |pairs| {
+            let p = pairs.iter().find(|p| p.old_id == first.as_str()).unwrap();
+            let stopped = Some(JudgeError("went silent".into()));
+            (vec![answer(p, "changes", 0.9)], stopped)
+        });
+        assert_eq!(flags, vec![(first.to_string(), Relation::Changes)]);
+        assert_eq!(unjudged.len(), asked.len() - 1, "{unjudged:?}");
+        assert!(!unjudged.contains(&first.to_string()));
     }
 
     #[test]
@@ -451,7 +500,7 @@ mod tests {
             .map(|(i, a)| scoped(&acts[*i], a, 150))
             .collect();
         acts.extend(more);
-        let (asked, ..) = run(acts, &new, |_| Ok(Vec::new()));
+        let (asked, ..) = run(acts, &new, |_| (Vec::new(), None));
         assert!(asked.contains(&none.to_string()) && asked.contains(&up.to_string()));
         assert!(!asked.contains(&side.to_string()), "{asked:?}");
     }

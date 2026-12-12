@@ -52,7 +52,10 @@ renames that heading to the version, and its section becomes the release notes
   against the rules nearest it, each pair once, all in one run of the judge.
   It needs a judge set, and exits 3 when there is none or any pair could not
   be judged. `--json` lists each flag as `a`, `b`, `relation` and `p`. A flag
-  is shown at p 0.75 or above.
+  is shown at p 0.75 or above. A sweep pairs each rule with its 10 nearest.
+- A judge may take as long as it needs while it keeps answering: canon
+  counts `n of m pairs judged` as lines arrive, and stops a judge only after
+  10 minutes with no line, keeping what it already said.
 - `canon draft --dry-run` asks the judge for its tensions too, each kept rule
   against its nearest, in one run of the judge, and so does the check after
   a `draft` review. With no judge set, a dry run says its tensions were not

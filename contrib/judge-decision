@@ -4,9 +4,9 @@
     canon config set judge "python3 /path/to/contrib/judge-decision"
 
 Reads canon's ask on stdin, {"pairs": [{"new_id", "new", "old_id", "old", "area"}]},
-asks POST <JUDGE_ENDPOINT>/v1/systemone once per pair, all at once, and prints
-one line per answer: {"new_id", "old_id", "relation", "p"}, p being the
-probability of the chosen relation. A pair whose call fails gets no line;
+asks POST <JUDGE_ENDPOINT>/v1/systemone once per pair, JUDGE_PARALLEL at a time,
+and prints one line per answer the moment it comes back: {"new_id", "old_id",
+"relation", "p"}, p being the probability of the chosen relation. A pair whose call fails gets no line;
 canon reports it as could-not-judge.
 
 Serving: llama-server -m <decision model gguf> -b 4096 -ub 4096
@@ -49,7 +49,9 @@ def judge(pair):
         json.dumps(body).encode(),
         {"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=300) as r:
+    # No timeout of its own: a request runs only while it holds one of the
+    # JUDGE_PARALLEL slots, and canon stops a judge that goes silent.
+    with urllib.request.urlopen(req) as r:
         answer = json.load(r)["answers"]["rel"]
     choice = answer["choice"]
     p = answer["probabilities"][choice]
