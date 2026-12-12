@@ -104,7 +104,14 @@ pub struct Response {
 }
 
 impl Response {
-    fn html(status: u16, body: String) -> Self {
+    /// A page in the frame: the title, the style, and `body`.
+    fn html(status: u16, title: &str, body: &str) -> Self {
+        let body = format!(
+            "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
+             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+             <title>{}</title><style>{STYLE}</style></head><body>{body}</body></html>",
+            esc(title)
+        );
         Self {
             status,
             headers: vec![("Content-Type".into(), "text/html; charset=utf-8".into())],
@@ -129,6 +136,16 @@ impl Response {
     }
 }
 
+/// The record at `now`, or out with the page saying it could not be read.
+macro_rules! loaded {
+    ($ctx:expr, $now:expr) => {
+        match load_at($ctx, $now) {
+            Ok(v) => v,
+            Err(e) => return unavailable($ctx, &e),
+        }
+    };
+}
+
 const COOKIE: &str = "canon_ui";
 
 // ── serving ─────────────────────────────────────────────────
@@ -143,10 +160,7 @@ pub fn run(args: &[String]) -> i32 {
         Ok(l) => l,
         Err(e) => return fail(format!("could not listen on this machine: {e}")),
     };
-    let port = match listener.local_addr() {
-        Ok(a) => a.port(),
-        Err(e) => return fail(e),
-    };
+    let port = or_fail!(listener.local_addr()).port();
     let mut raw = [0u8; 16];
     if let Err(e) = getrandom::fill(&mut raw) {
         return fail(format!("no randomness for the page's token: {e}"));
@@ -201,10 +215,7 @@ fn serve(mut stream: TcpStream, ctx: &Ctx) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(10)))?;
     let response = match read_request(&mut stream) {
         Ok(req) => respond(&req, ctx),
-        Err(why) => Response::html(
-            400,
-            page("Not understood", &format!("<p>{}</p>", esc(&why))),
-        ),
+        Err(why) => Response::html(400, "Not understood", &format!("<p>{}</p>", esc(&why))),
     };
     let reason = match response.status {
         200 => "OK",
@@ -333,10 +344,8 @@ pub fn respond(req: &Request, ctx: &Ctx) -> Response {
     {
         return Response::html(
             421,
-            page(
-                "Wrong address",
-                "<p>This page answers only at the address <code>canon ui</code> printed.</p>",
-            ),
+            "Wrong address",
+            "<p>This page answers only at the address <code>canon ui</code> printed.</p>",
         );
     }
     // The printed address: trade the token for a cookie, and drop it from
@@ -356,10 +365,8 @@ pub fn respond(req: &Request, ctx: &Ctx) -> Response {
     if !req.cookie(COOKIE).is_some_and(|c| same(c, &ctx.token)) {
         return Response::html(
             403,
-            page(
-                "Open it from your terminal",
-                "<p>This page opens only through the address <code>canon ui</code> printed when it started. Run it again for a fresh one.</p>",
-            ),
+            "Open it from your terminal",
+            "<p>This page opens only through the address <code>canon ui</code> printed when it started. Run it again for a fresh one.</p>",
         );
     }
     match (req.method.as_str(), req.path.as_str()) {
@@ -386,7 +393,7 @@ pub fn respond(req: &Request, ctx: &Ctx) -> Response {
                     "/silence" => silence(&form, ctx),
                     "/lift" => lift(&form, ctx),
                     "/identify" => identify(&form, ctx),
-                    _ => Response::html(404, page("Not here", "<p><a href=\"/\">Back</a></p>")),
+                    _ => Response::html(404, "Not here", "<p><a href=\"/\">Back</a></p>"),
                 };
                 if response.status != 303
                     && (!response.body.contains(&format!("action=\"{path}\""))
@@ -425,10 +432,8 @@ pub fn respond(req: &Request, ctx: &Ctx) -> Response {
         },
         (method, _) => Response::html(
             if method == "GET" { 404 } else { 405 },
-            page(
-                "Not here",
-                "<p><a href=\"/\">Back to what is waiting</a></p>",
-            ),
+            "Not here",
+            "<p><a href=\"/\">Back to what is waiting</a></p>",
         ),
     }
 }
@@ -450,11 +455,9 @@ fn posted(req: &Request, ctx: &Ctx) -> Result<Form, Response> {
     if cross || !same(form.get("token"), &ctx.token) {
         return Err(Response::html(
             403,
-            page(
-                "Not from this page",
-                "<p>A change has to come from this page. Nothing was written.</p>\
+            "Not from this page",
+            "<p>A change has to come from this page. Nothing was written.</p>\
                  <p><a href=\"/\">Back to the page</a></p>",
-            ),
         ));
     }
     if !req.header("content-type").is_some_and(|v| {
@@ -465,10 +468,8 @@ fn posted(req: &Request, ctx: &Ctx) -> Result<Form, Response> {
     }) {
         return Err(Response::html(
             415,
-            page(
-                "Not a form",
-                "<p>Submit a form from this page. Nothing was written.</p>",
-            ),
+            "Not a form",
+            "<p>Submit a form from this page. Nothing was written.</p>",
         ));
     }
     Ok(form)
@@ -512,7 +513,7 @@ fn setup_page(ctx: &Ctx, error: Option<&str>) -> Response {
             )
         })
         .collect::<String>();
-    Response::html(if error.is_some() { 422 } else { 200 }, page("Create a canon", &format!(
+    Response::html(if error.is_some() { 422 } else { 200 }, "Create a canon", &format!(
         "{}<main><h1>Create a canon</h1><p>Keep your agreements and the reasons they change. No model is needed.</p>\
          {}\
          <p>The record will live at <code>{}</code>. You are acting as <strong>{}</strong>.</p>\
@@ -523,12 +524,12 @@ fn setup_page(ctx: &Ctx, error: Option<&str>) -> Response {
          <label>What are you keeping?<select name=\"profile\" required>{options}</select></label>\
          <button class=\"carry\">Create this canon</button></form></main>",
         context(ctx), error.map(|e| format!("<p class=\"note bad\" role=\"alert\">{}</p>", esc(e))).unwrap_or_default(), esc(&ctx.dir.display().to_string()), esc(&ctx.actor), token_field(ctx)
-    )))
+    ))
 }
 
 fn setup(form: &Form, ctx: &Ctx) -> Response {
     if !ctx.can_create.load(Ordering::SeqCst) {
-        return Response::html(409, page("Already set up", "<main><p>This record has already been set up. <a href=\"/\">Open the record</a>.</p></main>"));
+        return Response::html(409, "Already set up", "<main><p>This record has already been set up. <a href=\"/\">Open the record</a>.</p></main>");
     }
     let result = crate::profile::Profile::parse(form.get("profile"))
         .and_then(|p| crate::cmds::initialize(&ctx.dir, p, &ctx.actor, false, false));
@@ -554,9 +555,9 @@ fn context(ctx: &Ctx) -> String {
 }
 
 fn unavailable(ctx: &Ctx, error: &str) -> Response {
-    Response::html(503, page("Record unavailable", &format!(
+    Response::html(503, "Record unavailable", &format!(
         "{}<main><h1>The record could not be read</h1><p class=\"note bad\" role=\"alert\">{}</p>\
-         <p>No outcome could be checked. <a href=\"/\">Reload the record</a> before retrying a change.</p></main>", context(ctx), esc(error))))
+         <p>No outcome could be checked. <a href=\"/\">Reload the record</a> before retrying a change.</p></main>", context(ctx), esc(error)))
 }
 
 fn decide(form: &Form, ctx: &Ctx) -> Response {
@@ -565,14 +566,11 @@ fn decide(form: &Form, ctx: &Ctx) -> Response {
     let approve = match field("decision") {
         "approve" => true,
         "object" => false,
-        _ => return Response::html(422, page("Not understood", "<p>Nothing was written.</p>")),
+        _ => return Response::html(422, "Not understood", "<p>Nothing was written.</p>"),
     };
     // Only what is waiting on this person: the form is not a way to write
     // a position about anything at all.
-    let (log, st) = match load(ctx) {
-        Ok(v) => v,
-        Err(e) => return unavailable(ctx, &e),
-    };
+    let (log, st) = loaded!(ctx, store::now());
     let waiting = review::queue(&log, &st, &ctx.actor, store::now());
     if !waiting.iter().any(|i| i.yours && i.id == id) {
         return refused(ctx, "that is not waiting on you any more");
@@ -609,16 +607,12 @@ fn propose(form: &Form, ctx: &Ctx) -> Response {
     if text.is_empty() {
         return refused(ctx, "a rule needs its words");
     }
-    let scope = match form.get("scope") {
-        "" => None,
-        raw => match canon_core::Scope::new(raw) {
-            Some(s) => Some(s),
-            None => {
-                let why = format!("`{raw}` is not a room: use a dotted name like house.kitchen");
-                return refused(ctx, &why);
-            }
-        },
-    };
+    let raw = form.get("scope");
+    let scope = canon_core::Scope::new(raw);
+    if scope.is_none() && !raw.is_empty() {
+        let why = format!("`{raw}` is not a room: use a dotted name like house.kitchen");
+        return refused(ctx, &why);
+    }
     // What `canon add -m` keeps: `why` shows it as where the rule came from.
     let because = form.get("because").trim();
     let because = (!because.is_empty()).then_some(because);
@@ -637,8 +631,14 @@ fn ask(form: &Form, ctx: &Ctx) -> Response {
         text: form.get("text").to_string(),
         proposal: None,
     };
+    wrote(ctx, kind, "/why/")
+}
+
+/// Write as the page's person, then on to `to` and the act's id, or the
+/// first page saying the write may be half done.
+fn wrote(ctx: &Ctx, kind: ActKind, to: &str) -> Response {
     match crate::cmds::write_as(&ctx.dir, kind, &ctx.actor) {
-        Ok(a) => Response::see(&format!("/why/{}", a.id.as_str())),
+        Ok(a) => Response::see(&format!("{to}{}", a.id.as_str())),
         Err(e) => home(ctx, None, None, Some(write_error(&e))),
     }
 }
@@ -762,19 +762,13 @@ fn silence(form: &Form, ctx: &Ctx) -> Response {
         about: about.to_string(),
         rationale: why.to_string(),
     };
-    match crate::cmds::write_as(&ctx.dir, act, &ctx.actor) {
-        Ok(a) => Response::see(&format!("/?did={}", a.id.as_str())),
-        Err(e) => home(ctx, None, None, Some(write_error(&e))),
-    }
+    wrote(ctx, act, "/?did=")
 }
 
 /// Stop leaving something unwritten: `canon undo` on the silence.
 fn lift(form: &Form, ctx: &Ctx) -> Response {
     let id = ActId::from_raw(form.get("id"));
-    let (_, st) = match load(ctx) {
-        Ok(v) => v,
-        Err(e) => return unavailable(ctx, &e),
-    };
+    let (_, st) = loaded!(ctx, store::now());
     let current = st.silences().iter().any(|s| s.act == id);
     if !current {
         return refused(ctx, "that is not left unwritten any more");
@@ -783,10 +777,7 @@ fn lift(form: &Form, ctx: &Ctx) -> Response {
         targets: vec![id],
         rationale: form.get("because").to_string(),
     };
-    match crate::cmds::write_as(&ctx.dir, act, &ctx.actor) {
-        Ok(a) => Response::see(&format!("/?did={}", a.id.as_str())),
-        Err(e) => home(ctx, None, None, Some(write_error(&e))),
-    }
+    wrote(ctx, act, "/?did=")
 }
 
 /// Bind one of this person's own keys: `canon identify`, chosen by
@@ -859,10 +850,7 @@ fn home(ctx: &Ctx, done: Option<&str>, did: Option<&str>, error: Option<String>)
         return setup_page(ctx, None);
     }
     let now = store::now();
-    let (log, st) = match load_at(ctx, now) {
-        Ok(v) => v,
-        Err(e) => return unavailable(ctx, &e),
-    };
+    let (log, st) = loaded!(ctx, now);
     ctx.can_create.store(false, Ordering::SeqCst);
     let items = review::queue(&log, &st, &ctx.actor, now);
     let (mine, others): (Vec<&Item>, Vec<&Item>) = items.iter().partition(|i| i.yours);
@@ -978,7 +966,7 @@ fn home(ctx: &Ctx, done: Option<&str>, did: Option<&str>, error: Option<String>)
     b.push_str(&in_force(&st));
     b.push_str(&unwritten(ctx, &st));
     b.push_str("</main>");
-    Response::html(200, page(&format!("{} — canon", name), &b))
+    Response::html(200, &format!("{} — canon", name), &b)
 }
 
 fn asks_for_touch(log: &Log, ctx: &Ctx) -> bool {
@@ -1163,11 +1151,9 @@ fn unwritten(ctx: &Ctx, st: &Canon) -> String {
         "<section class=\"charter\"><h2>Unwritten on purpose</h2>\
          <p class=\"quiet\">Things someone here chose to leave unwritten, and why.</p>",
     );
-    if !st.silences().is_empty() {
-        b.push_str("<ul class=\"silences\">");
-    }
+    let mut items = String::new();
     for s in st.silences() {
-        b.push_str(&format!(
+        items.push_str(&format!(
             "<li><p class=\"about\">{}</p><p class=\"because\">{}</p>\
              <p class=\"meta\">Left unwritten by {} on {}.</p>\
               <details class=\"act\"{}><summary>Lift this</summary>\
@@ -1183,8 +1169,8 @@ fn unwritten(ctx: &Ctx, st: &Canon) -> String {
             esc(s.act.as_str()), esc(ctx.field("/lift", Some(s.act.as_str()), "because").unwrap_or(""))
         ));
     }
-    if !st.silences().is_empty() {
-        b.push_str("</ul>");
+    if !items.is_empty() {
+        b.push_str(&format!("<ul class=\"silences\">{items}</ul>"));
     }
     b.push_str(&format!(
         "<details class=\"act\"{}><summary>Leave something unwritten on purpose</summary>\
@@ -1232,7 +1218,7 @@ fn identify_page(ctx: &Ctx, error: Option<String>) -> Response {
             b.push_str("</ul><p class=\"quiet\">A name binds once. If you lose every key, you write under a new name.</p>");
         }
         b.push_str("</main>");
-        return Response::html(200, page("Identified", &b));
+        return Response::html(200, "Identified", &b);
     }
     b.push_str(&format!(
         "<h1>Make it so only your key can write as {person}.</h1>\
@@ -1273,26 +1259,17 @@ fn identify_page(ctx: &Ctx, error: Option<String>) -> Response {
         b.push_str("</fieldset><button class=\"carry\">Identify me with this key</button></form>");
     }
     b.push_str("</main>");
-    Response::html(200, page("Identify yourself", &b))
+    Response::html(200, "Identify yourself", &b)
 }
 
 /// How a rule got here: `canon why`, as a page, with every id a link.
 fn why(ctx: &Ctx, needle: &str, did: Option<&str>, error: Option<String>) -> Response {
-    let (log, st) = match load(ctx) {
-        Ok(v) => v,
-        Err(e) => return unavailable(ctx, &e),
-    };
+    let (log, st) = loaded!(ctx, store::now());
     let Ok(id) = crate::explain::resolve_why(&st, &log, needle) else {
-        return Response::html(
-            404,
-            page("Not in this canon", "<p><a href=\"/\">Back</a></p>"),
-        );
+        return Response::html(404, "Not in this canon", "<p><a href=\"/\">Back</a></p>");
     };
     let Ok(e) = crate::explain::explain_at(&log, &st, &id, store::now()) else {
-        return Response::html(
-            404,
-            page("Not in this canon", "<p><a href=\"/\">Back</a></p>"),
-        );
+        return Response::html(404, "Not in this canon", "<p><a href=\"/\">Back</a></p>");
     };
     let text = e
         .headline
@@ -1321,15 +1298,15 @@ fn why(ctx: &Ctx, needle: &str, did: Option<&str>, error: Option<String>) -> Res
         b.push_str(&format!("<li{depth}>{}</li>", linked(line.trim())));
     }
     b.push_str("</ul>");
+    let hidden = format!(
+        "{}<input type=\"hidden\" name=\"id\" value=\"{}\">",
+        token_field(ctx),
+        esc(id.as_str())
+    );
     if st
         .get(&id)
         .is_some_and(|c| matches!(c.status(), canon_core::Status::Active))
     {
-        let hidden = format!(
-            "{}<input type=\"hidden\" name=\"id\" value=\"{}\">",
-            token_field(ctx),
-            esc(id.as_str())
-        );
         b.push_str(&format!(
             "<div class=\"changes\"><details class=\"act\"{}><summary>Change the wording</summary>\
              <form method=\"post\" action=\"/replace\">{hidden}\
@@ -1350,11 +1327,6 @@ fn why(ctx: &Ctx, needle: &str, did: Option<&str>, error: Option<String>) -> Res
         ));
     }
     if let Some(q) = st.question(&id) {
-        let hidden = format!(
-            "{}<input type=\"hidden\" name=\"id\" value=\"{}\">",
-            token_field(ctx),
-            esc(id.as_str())
-        );
         let kept =
             |path: &str, name: &str| esc(ctx.field(path, Some(id.as_str()), name).unwrap_or(""));
         let me = esc(crate::explain::person(&ctx.actor));
@@ -1386,7 +1358,7 @@ fn why(ctx: &Ctx, needle: &str, did: Option<&str>, error: Option<String>) -> Res
         b.push_str("</div>");
     }
     b.push_str("</main>");
-    Response::html(200, page(&crate::explain::one_line(text), &b))
+    Response::html(200, &crate::explain::one_line(text), &b)
 }
 
 /// Escape, then turn every act id into a link to its history.
@@ -1466,15 +1438,6 @@ fn amendment(old: &str, new: &str) -> String {
 }
 
 // ── the frame ───────────────────────────────────────────────
-
-fn page(title: &str, body: &str) -> String {
-    format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-         <title>{}</title><style>{STYLE}</style></head><body>{body}</body></html>",
-        esc(title)
-    )
-}
 
 const STYLE: &str = r#"
 :root{
@@ -1613,10 +1576,8 @@ fn decode(s: &str) -> String {
         match bytes[i] {
             b'+' => out.push(b' '),
             b'%' if i + 2 < bytes.len() => {
-                match u8::from_str_radix(
-                    std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or(""),
-                    16,
-                ) {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+                match u8::from_str_radix(hex, 16) {
                     Ok(b) => {
                         out.push(b);
                         i += 2;
