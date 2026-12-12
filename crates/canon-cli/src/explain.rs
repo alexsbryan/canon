@@ -360,6 +360,11 @@ pub fn explain_at(log: &Log, canon: &Canon, id: &ActId, now: i64) -> Result<Expl
         }
     }
 
+    // Retracted by a close: say which area, and how to reopen it.
+    if matches!(c.status(), Status::Retracted { .. }) {
+        lines.extend(crate::close::lapse_lines(log, id));
+    }
+
     // Rulings that were made and did not take: somebody without standing
     // over this pair said the two do or do not conflict. On the record,
     // shown, and marked — a `why` that hid them would be the tool quietly

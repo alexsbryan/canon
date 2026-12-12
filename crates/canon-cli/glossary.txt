@@ -18,6 +18,7 @@ list: the rules in force now, and what is proposed.
 why: where a rule came from, what it replaced, and why.
 amend: change a rule's words, and say why; the record calls it `supersede`.
 repeal: take a rule away with no replacement; the record calls it `retract`.
+close: end an area's work: repeal every rule in it and below, and refuse new ones; `undo` reopens it.
 accept: keep two rules that conflict, on purpose, until a review date.
 dismiss: say two rules only seem to conflict.
 undo: take back an act, yours or one in an area you are in charge of.

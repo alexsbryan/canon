@@ -54,6 +54,7 @@ pub(crate) const VERBS: &[Verb] = &[
     ("why", &[], &["--json"], crate::cmds::why),
     ("amend", &["--area", "-m"], &[], crate::cmds::supersede),
     ("repeal", &["-m"], &[], crate::cmds::retract),
+    ("close", &["-m"], &[], crate::close::run),
     ("accept", &["--revisit", "-m"], &[], crate::cmds::accept),
     ("dismiss", &["-m"], &[], crate::cmds::dismiss),
     ("undo", &["-m"], &[], crate::cmds::undo),

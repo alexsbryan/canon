@@ -10,6 +10,7 @@
 
 mod check;
 mod cli;
+mod close;
 mod cmds;
 mod config;
 mod draft;
@@ -130,6 +131,9 @@ RECORD                                        (no model needed)
   repeal <id> -m \"<reason>\"              take a rule away, no replacement; an id from the
                                          canon you copied names a rule you got from it.
                                          Not in charge? It goes to whoever is, as a proposal
+  close <area> -m \"<reason>\"            the area's work is over: repeal every rule in it
+                                         and below, and refuse new ones there. All or
+                                         nothing; `undo <close-id>` reopens it
   accept <a> <b> -m \"<reason>\"           keep two rules that conflict, on purpose
   dismiss <a> <b> [-m \"<reason>\"]        not a real conflict
   undo <act-id> [-m \"<reason>\"]          take back an act — yours, or one in your area

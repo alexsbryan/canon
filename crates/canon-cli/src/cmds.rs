@@ -548,6 +548,9 @@ fn write_placed(
     kind: ActKind,
     scope: Option<canon_core::Scope>,
 ) -> Result<Act, String> {
+    if let Some(s) = &scope {
+        crate::close::check_open(d, s)?;
+    }
     let act = write_as(d, kind, actor)?;
     if let Some(s) = scope {
         write_as(
@@ -783,6 +786,10 @@ pub fn list(args: &[String]) -> i32 {
         .count();
     if refused > 0 {
         println!("{refused} refused — `canon why <id>` says why");
+    }
+    for (what, fix) in crate::close::stragglers(&st) {
+        println!("{}", crate::wrap::hang("closed area: ", &what));
+        println!("  retract them: {fix}");
     }
     crate::govern::unapplied(&log, &st);
     let carried = st.tolerated().count();
@@ -1036,10 +1043,13 @@ pub fn undo(args: &[String]) -> i32 {
     };
     let (d, log, _) = or_fail!(load());
     let act_id = or_fail!(act_matching(&log, target, " — `canon log` to see them"));
+    // A close's marker brings the retracts written under it: one act reopens.
+    let targets = crate::close::undo_targets(&log, &act_id);
+    let reopened = targets.len() - 1;
     match write(
         &d,
         ActKind::Revert {
-            targets: vec![act_id.clone()],
+            targets,
             rationale: flag(args, "-m").unwrap_or_default().to_string(),
         },
     ) {
@@ -1047,7 +1057,10 @@ pub fn undo(args: &[String]) -> i32 {
         // retracting one. The fold says which before anything claims an
         // effect.
         Ok(a) => governed(&d, &a.id, || {
-            println!("reverted {act_id} (itself revertible)")
+            println!("reverted {act_id} (itself revertible)");
+            if reopened > 0 {
+                println!("  its area is open again: {reopened} retract(s) under it undone too");
+            }
         }),
         Err(e) => fail(e),
     }

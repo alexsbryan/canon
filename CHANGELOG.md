@@ -7,6 +7,22 @@ renames that heading to the version, and its section becomes the release notes
 
 ## Unreleased
 
+### Added
+
+- `canon close <area> -m "<why>"` ends an area's work in one command. It
+  writes a `silence` about `area <name>` and one `repeal` for every rule and
+  proposal still live in the area or below it, each naming that silence, so
+  a proposal there can no longer pass by waiting. It is all or nothing: if
+  any of those repeals would only become a proposal, because the rule is
+  not yours and you are not in charge of its area, nothing is written and
+  canon says who can close it. While the area is closed, `add`, `amend` and
+  `area` refuse it and say who closed it, why, and how to go on. `canon
+  undo <close-id>` reopens the area in one act. `canon why` on a rule a
+  close took away names the close, when, who and the reason. A rule that
+  reaches a closed area later, through a merge, is flagged under `canon
+  list`, and running the close again takes just those rules. Every act it
+  writes is one canon 0.7.0 already reads; no record reads differently.
+
 ## 0.7.0 — 2026-11-10
 
 ### Before you upgrade

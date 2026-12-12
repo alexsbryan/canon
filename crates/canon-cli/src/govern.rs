@@ -1296,6 +1296,7 @@ pub fn scoped(args: &[String]) -> i32 {
     let (d, _, canon) = or_fail!(load());
     let id = or_fail!(crate::explain::resolve(&canon, pos[0]));
     let scope = or_fail!(crate::cmds::parse_area(pos[1]));
+    or_fail!(crate::close::refuse_closed(&canon, &scope));
     or_fail!(write(
         &d,
         ActKind::Scoped {
