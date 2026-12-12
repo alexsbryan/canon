@@ -431,14 +431,10 @@ pub fn init(args: &[String]) -> i32 {
             }
             None => println!("  a change to the rulings waits like a rule does"),
         }
-        if canon_core::Person::of(&store::actor()).is_none() {
+        if canon_core::Person::of(&founder).is_none() {
+            println!("  written by {founder}, so it waits for a person to approve it");
             println!(
-                "  written by {}, so it waits for a person to approve it",
-                store::actor()
-            );
-            println!(
-                "  putting you in charge waits too: canon give {} {}",
-                store::actor(),
+                "  putting you in charge waits too: canon give {founder} {}",
                 profile.scope()
             );
         }
@@ -721,13 +717,11 @@ pub fn list(args: &[String]) -> i32 {
                 }
                 Err(e) => fail(format!("{out}: {e}")),
             },
-            (Some(out), false) => match std::fs::write(out, &doc) {
-                Ok(()) => {
-                    println!("wrote {out}");
-                    0
-                }
-                Err(e) => fail(format!("{out}: {e}")),
-            },
+            (Some(out), false) => {
+                or_fail!(std::fs::write(out, &doc).map_err(|e| format!("{out}: {e}")));
+                println!("wrote {out}");
+                0
+            }
         };
     }
     let live: Vec<_> = st.active().collect();
@@ -933,11 +927,7 @@ pub fn supersede(args: &[String]) -> i32 {
     let old = or_fail!(crate::explain::resolve_any(&st, pos[0]));
     // The replacement lives where the old one lived unless told otherwise,
     // so the same people who ratified the rule ratify its replacement.
-    let scope = match scope_arg(args) {
-        Ok(Some(s)) => Some(s),
-        Ok(None) => st.scope_of(&old).cloned(),
-        Err(e) => return fail(e),
-    };
+    let scope = or_fail!(scope_arg(args)).or_else(|| st.scope_of(&old).cloned());
     let act = or_fail!(replace(
         &d,
         &store::actor(),
@@ -1046,24 +1036,22 @@ pub fn undo(args: &[String]) -> i32 {
     // A close's marker brings the retracts written under it: one act reopens.
     let targets = crate::close::undo_targets(&log, &act_id);
     let reopened = targets.len() - 1;
-    match write(
+    let a = or_fail!(write(
         &d,
         ActKind::Revert {
             targets,
             rationale: flag(args, "-m").unwrap_or_default().to_string(),
         },
-    ) {
-        // Deleting somebody else's act takes standing over it, the same as
-        // retracting one. The fold says which before anything claims an
-        // effect.
-        Ok(a) => governed(&d, &a.id, || {
-            println!("reverted {act_id} (itself revertible)");
-            if reopened > 0 {
-                println!("  its area is open again: {reopened} retract(s) under it undone too");
-            }
-        }),
-        Err(e) => fail(e),
-    }
+    ));
+    // Deleting somebody else's act takes standing over it, the same as
+    // retracting one. The fold says which before anything claims an
+    // effect.
+    governed(&d, &a.id, || {
+        println!("reverted {act_id} (itself revertible)");
+        if reopened > 0 {
+            println!("  its area is open again: {reopened} retract(s) under it undone too");
+        }
+    })
 }
 
 /// What this build carried without interpreting, for any surface whose answer
@@ -1102,6 +1090,8 @@ pub fn log(args: &[String]) -> i32 {
     // so it says once how they map onto the ones the rest of canon uses.
     println!("the record's own words: supersede is amend, retract is repeal, grant is give,");
     println!("scoped is area, policy is rulings — `canon help <word>` for any\n");
+    let over =
+        |s: &Option<canon_core::Scope>| s.as_ref().map_or(String::new(), |s| format!(" over {s}"));
     for act in log.acts() {
         let what = match &act.kind {
             ActKind::Assert { text, .. } => format!("assert     {text}"),
@@ -1150,16 +1140,12 @@ pub fn log(args: &[String]) -> i32 {
             } => {
                 format!("adopt      {lineage}@{generation}")
             }
-            ActKind::Policy { rule, scope, .. } => match scope {
-                Some(sc) => format!("policy     {} over {sc}", rule.name()),
-                None => format!("policy     {}", rule.name()),
-            },
+            ActKind::Policy { rule, scope, .. } => {
+                format!("policy     {}{}", rule.name(), over(scope))
+            }
             ActKind::Ratification {
                 text, rule, scope, ..
-            } => match scope {
-                Some(sc) => format!("ratify     {} over {sc} — {text}", rule.name()),
-                None => format!("ratify     {} — {text}", rule.name()),
-            },
+            } => format!("ratify     {}{} — {text}", rule.name(), over(scope)),
             ActKind::Allot {
                 unit, units, scope, ..
             } => {
@@ -1397,13 +1383,9 @@ pub fn config(args: &[String]) -> i32 {
                 return fail("usage: canon config set <key> <value>");
             }
             let key = or_fail!(Key::parse(pos[1]));
-            match Config::write(&d, key, pos[2]) {
-                Ok(()) => {
-                    println!("{} = {}", key.as_str(), pos[2]);
-                    0
-                }
-                Err(e) => fail(e),
-            }
+            or_fail!(Config::write(&d, key, pos[2]));
+            println!("{} = {}", key.as_str(), pos[2]);
+            0
         }
         Some("get") => {
             if pos.len() < 2 {
