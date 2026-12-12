@@ -359,14 +359,7 @@ fn write(
     why: &str,
 ) -> Result<String, String> {
     let at = format!("{}@{}", target.lineage, target.generation);
-    crate::cmds::write(
-        dir,
-        ActKind::Adopt {
-            lineage: target.lineage.clone(),
-            generation: target.generation.clone(),
-            source: Some(source.to_string()),
-        },
-    )?;
+    super::adoption(dir, target, source)?;
     let mut pairs: Vec<(ActId, ActId)> = carried.to_vec();
     pairs.extend(plan.carried.iter().cloned());
     for (local, t) in &plan.reworded {
@@ -382,14 +375,7 @@ fn write(
     }
     let mut asserted: Vec<(ActId, ActId)> = Vec::new();
     for t in &plan.asserted {
-        let act = crate::cmds::write(
-            dir,
-            ActKind::Assert {
-                text: t.text.clone(),
-                from: Some(t.id.clone()),
-                source: None,
-            },
-        )?;
+        let act = super::inherit(dir, t)?;
         asserted.push((t.id.clone(), act.id));
     }
     for (local, _) in &plan.retracted {

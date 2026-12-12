@@ -340,26 +340,9 @@ fn write_adoption(
     except: &[canon_core::ActId],
     why: &str,
 ) -> Result<usize, String> {
-    crate::cmds::write(
-        dir,
-        ActKind::Adopt {
-            lineage: snapshot.lineage.clone(),
-            generation: snapshot.generation.clone(),
-            source: Some(source.to_string()),
-        },
-    )?;
+    adoption(dir, snapshot, source)?;
     for c in &snapshot.commitments {
-        let local = crate::cmds::write(
-            dir,
-            ActKind::Assert {
-                text: c.text.clone(),
-                // The link a divergence is computed from. Not position, not
-                // text — either would break the moment someone rewords a rule
-                // in place, and text matching would call it a different rule.
-                from: Some(c.id.clone()),
-                source: None,
-            },
-        )?;
+        let local = inherit(dir, c)?;
         if except.contains(&c.id) {
             crate::cmds::write(
                 dir,
@@ -695,14 +678,7 @@ pub fn upgrade(args: &[String]) -> i32 {
             // Genuinely new upstream law. Nothing local to conflict with, so
             // this is not a decision anyone has to make.
             None => {
-                or_fail!(crate::cmds::write(
-                    &dir,
-                    ActKind::Assert {
-                        text: c.text.clone(),
-                        from: Some(c.id.clone()),
-                        source: None,
-                    },
-                ));
+                or_fail!(inherit(&dir, c));
                 applied += 1;
             }
         }
@@ -742,14 +718,7 @@ pub fn upgrade(args: &[String]) -> i32 {
         }
     }
 
-    or_fail!(crate::cmds::write(
-        &dir,
-        ActKind::Adopt {
-            lineage: next.lineage.clone(),
-            generation: next.generation.clone(),
-            source: Some(source.clone()),
-        },
-    ));
+    or_fail!(adoption(&dir, &next, &source));
     or_fail!(save_seed(&dir, &next));
 
     println!(
@@ -874,6 +843,31 @@ pub fn merge_driver(args: &[String]) -> i32 {
             1
         }
     }
+}
+
+/// This canon now follows `snapshot`, read from `source`.
+fn adoption(dir: &Path, snapshot: &Snapshot, source: &str) -> Result<canon_core::Act, String> {
+    crate::cmds::write(
+        dir,
+        ActKind::Adopt {
+            lineage: snapshot.lineage.clone(),
+            generation: snapshot.generation.clone(),
+            source: Some(source.to_string()),
+        },
+    )
+}
+
+/// A rule from upstream, written here with the link a divergence is computed
+/// from. Not position, not text: either breaks when a rule is reworded.
+fn inherit(dir: &Path, c: &canon_readers::SnapshotCommitment) -> Result<canon_core::Act, String> {
+    crate::cmds::write(
+        dir,
+        ActKind::Assert {
+            text: c.text.clone(),
+            from: Some(c.id.clone()),
+            source: None,
+        },
+    )
 }
 
 mod onto;
