@@ -113,6 +113,14 @@ impl std::fmt::Display for ModelError {
 impl std::error::Error for ModelError {}
 
 impl ModelError {
+    /// A reply this build could not read, with as much of it as is kept.
+    fn malformed(detail: impl Into<String>, raw: &str) -> Self {
+        Self::Malformed {
+            detail: detail.into(),
+            raw: cap(raw),
+        }
+    }
+
     /// Exit code contract: 3 is "cannot judge", a first-class verdict.
     /// A remote endpoint held back by policy is exit 2 — the tool *could*
     /// judge; the user has to say they want the text to leave the machine.
@@ -570,10 +578,8 @@ impl Client {
         schema: &Schema,
     ) -> Result<T, ModelError> {
         let value = self.complete_value(system, user, schema_name, schema)?;
-        serde_json::from_value(value.clone()).map_err(|e| ModelError::Malformed {
-            detail: e.to_string(),
-            raw: cap(&value.to_string()),
-        })
+        serde_json::from_value(value.clone())
+            .map_err(|e| ModelError::malformed(e.to_string(), &value.to_string()))
     }
 
     fn complete_value(
@@ -709,41 +715,40 @@ impl Client {
         // the build this tape recorded, and a number scored from it would be
         // about neither — so it refuses instead of substituting (§18.3).
         if let Some(Tape::Play(entries)) = self.tape.as_deref() {
-            let entry = entries
-                .borrow_mut()
-                .pop_front()
-                .ok_or_else(|| ModelError::Malformed {
-                    detail: format!(
+            let entry = entries.borrow_mut().pop_front().ok_or_else(|| {
+                ModelError::malformed(
+                    format!(
                         "the tape is exhausted: this build asked for a `{path}` call \
                              the recording does not have. A change to the CALL SEQUENCE \
                              cannot be judged by replay — re-run it live."
                     ),
-                    raw: String::new(),
-                })?;
+                    "",
+                )
+            })?;
             if entry.path != path {
-                return Err(ModelError::Malformed {
-                    detail: format!(
+                return Err(ModelError::malformed(
+                    format!(
                         "tape out of step: this build asked for `{path}` where the \
                          recording has `{}`. Replay judges pure code over recorded \
                          model output; the calls themselves must match.",
                         entry.path
                     ),
-                    raw: String::new(),
-                });
+                    "",
+                ));
             }
             // A stage label only checks when the recording HAS one: tapes
             // written before stages were labelled carry `""`, and refusing
             // those would retire evidence that is still perfectly good for
             // a full replay.
             if !entry.stage.is_empty() && entry.stage != stage {
-                return Err(ModelError::Malformed {
-                    detail: format!(
+                return Err(ModelError::malformed(
+                    format!(
                         "tape out of step: the `{stage}` stage asked, but the recording \
                          has a `{}` call here.",
                         entry.stage
                     ),
-                    raw: String::new(),
-                });
+                    "",
+                ));
             }
             // A recorded refusal is replayed AS a refusal. Anything else
             // would make the replay a different run from the one taped.
@@ -753,11 +758,9 @@ impl Client {
                     detail: cap(&entry.raw),
                 });
             }
-            let parsed: Value =
-                serde_json::from_str(&entry.raw).map_err(|e| ModelError::Malformed {
-                    detail: format!("recorded reply is not JSON: {e}"),
-                    raw: cap(&entry.raw),
-                })?;
+            let parsed: Value = serde_json::from_str(&entry.raw).map_err(|e| {
+                ModelError::malformed(format!("recorded reply is not JSON: {e}"), &entry.raw)
+            })?;
             return Ok((parsed, entry.raw));
         }
         let url = format!("{}/{path}", self.endpoint);
@@ -832,10 +835,8 @@ impl Client {
             url: url.clone(),
             detail: e.to_string(),
         })?;
-        let parsed: Value = serde_json::from_str(&raw).map_err(|e| ModelError::Malformed {
-            detail: format!("response body is not JSON: {e}"),
-            raw: cap(&raw),
-        })?;
+        let parsed: Value = serde_json::from_str(&raw)
+            .map_err(|e| ModelError::malformed(format!("response body is not JSON: {e}"), &raw))?;
         // Recorded AFTER the transport succeeded and BEFORE anything
         // interprets it: what goes on the tape is what the server said, not
         // what this build made of it.
@@ -935,13 +936,13 @@ impl Client {
                 });
             }
             Some("max_tokens") => {
-                return Err(ModelError::Malformed {
-                    detail: format!(
+                return Err(ModelError::malformed(
+                    format!(
                         "the reply was cut at max_tokens {} before it finished",
                         self.messages_max_tokens()
                     ),
-                    raw: cap(raw),
-                });
+                    raw,
+                ));
             }
             _ => {}
         }
@@ -956,10 +957,7 @@ impl Client {
             .and_then(|b| b.get("text"))
             .and_then(Value::as_str)
             .map(str::to_string)
-            .ok_or_else(|| ModelError::Malformed {
-                detail: "no text block in the response's `content`".into(),
-                raw: cap(raw),
-            })
+            .ok_or_else(|| ModelError::malformed("no text block in the response's `content`", raw))
     }
 
     /// The answer in a chat completion.
@@ -989,18 +987,17 @@ impl Client {
             .and_then(|c| c.get("finish_reason"))
             .and_then(Value::as_str);
         if let (Some("length"), Some(n)) = (finish, self.max_tokens) {
-            return Err(ModelError::Malformed {
-                detail: format!("the reply was cut at max_tokens {n} before it finished"),
-                raw: cap(raw),
-            });
+            return Err(ModelError::malformed(
+                format!("the reply was cut at max_tokens {n} before it finished"),
+                raw,
+            ));
         }
         message
             .and_then(|m| m.get("content"))
             .and_then(Value::as_str)
             .map(str::to_string)
-            .ok_or_else(|| ModelError::Malformed {
-                detail: "no `choices[0].message.content` in the response".into(),
-                raw: cap(raw),
+            .ok_or_else(|| {
+                ModelError::malformed("no `choices[0].message.content` in the response", raw)
             })
     }
 }
@@ -1181,10 +1178,7 @@ fn decode(content: &str) -> Result<Value, ModelError> {
             return Ok(v);
         }
     }
-    Err(ModelError::Malformed {
-        detail: first.to_string(),
-        raw: cap(content),
-    })
+    Err(ModelError::malformed(first.to_string(), content))
 }
 
 fn unfence(s: &str) -> &str {
