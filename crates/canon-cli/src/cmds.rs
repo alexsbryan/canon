@@ -549,7 +549,7 @@ fn write_placed(
     scope: Option<canon_core::Scope>,
 ) -> Result<Act, String> {
     if let Some(s) = &scope {
-        crate::close::check_open(d, s)?;
+        crate::close::refuse_closed(&store::read(d)?.derive_at(store::now()), s)?;
     }
     let act = write_as(d, kind, actor)?;
     if let Some(s) = scope {
