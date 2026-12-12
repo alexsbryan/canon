@@ -5,7 +5,7 @@
     python3 scripts/record-vectors.py <run.json> <out.json>
     python3 scripts/record-vectors.py --add <out.json> <text>...
 
-Embeds the run's kept rule texts through contrib/embed-openai (EMBED_ENDPOINT),
+Embeds the run's kept rule texts through contrib/embed-openai (CANON_MODELS),
 stores each as int8 scaled to its largest component, base64, keyed by text, and
 prints how many top-10 neighbours the int8 vectors keep against the floats.
 `--add` embeds texts a run does not hold (demo.sh's act 14 amend) into an

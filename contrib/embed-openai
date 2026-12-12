@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """A canon embed command for any OpenAI-compatible /v1/embeddings server.
 
-    canon config set embed "python3 /path/to/contrib/embed-openai"
+    export CANON_EMBED=canon-embed    (this file, on PATH; or canon config set embed ...)
 
 Reads canon's ask on stdin, {"texts": [{"id", "text"}]}, posts the texts to
-POST <EMBED_ENDPOINT>/v1/embeddings in batches, and prints one line per text
+POST <CANON_MODELS>/v1/embeddings in batches, and prints one line per text
 the moment its batch comes back: {"id", "vector"}. A batch that fails gets no
 lines, and canon then shortlists by words alone and says so.
 
 llama.cpp serves one: llama-server -m <embedding model gguf> --embedding --pooling last
 
-EMBED_ENDPOINT  the server, default http://127.0.0.1:9743
-EMBED_MODEL     sent as "model" when set
+CANON_MODELS    the server, default http://127.0.0.1:9742 (contrib/models.ini)
+EMBED_MODEL     the model asked, default embed (its name in models.ini)
 EMBED_BATCH     texts per request, default 32
 """
 import json
@@ -19,8 +19,8 @@ import os
 import sys
 import urllib.request
 
-ENDPOINT = os.environ.get("EMBED_ENDPOINT", "http://127.0.0.1:9743").rstrip("/")
-MODEL = os.environ.get("EMBED_MODEL")
+ENDPOINT = os.environ.get("CANON_MODELS", "http://127.0.0.1:9742").rstrip("/")
+MODEL = os.environ.get("EMBED_MODEL", "embed")
 BATCH = int(os.environ.get("EMBED_BATCH", "32"))
 
 

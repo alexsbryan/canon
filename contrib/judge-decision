@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
 """A canon judge for any decision model served by llama.cpp's decision API.
 
-    canon config set judge "python3 /path/to/contrib/judge-decision"
+    export CANON_JUDGE=canon-judge    (this file, on PATH; or canon config set judge ...)
 
 Reads canon's ask on stdin, {"pairs": [{"new_id", "new", "old_id", "old", "area"}]},
-asks POST <JUDGE_ENDPOINT>/v1/systemone once per pair, JUDGE_PARALLEL at a time,
+asks POST <CANON_MODELS>/v1/systemone once per pair, JUDGE_PARALLEL at a time,
 and prints one line per answer the moment it comes back: {"new_id", "old_id",
 "relation", "p"}, p being the probability of the chosen relation. A pair whose call fails gets no line;
 canon reports it as could-not-judge.
 
-Serving: llama-server -m <decision model gguf> -b 4096 -ub 4096
-A decision model runs in embedding mode and reads a whole input in one batch.
-At the default -b 512 a pair longer than 512 tokens is refused.
+Serving: contrib/models.ini, one llama-server for the judge and the embedder (contrib/README.md).
+A decision model reads a whole input in one batch, so it needs -b 4096 -ub 4096; at 512 a long pair is refused.
 
-JUDGE_ENDPOINT  the server, default http://127.0.0.1:9742
-JUDGE_MODEL     sent as "model" when set; one model per server needs none
+CANON_MODELS    the server, default http://127.0.0.1:9742
+JUDGE_MODEL     the model asked, default judge (its name in models.ini)
 JUDGE_PARALLEL  calls in flight at once, default 8
 """
 import concurrent.futures
@@ -23,8 +22,8 @@ import os
 import sys
 import urllib.request
 
-ENDPOINT = os.environ.get("JUDGE_ENDPOINT", "http://127.0.0.1:9742").rstrip("/")
-MODEL = os.environ.get("JUDGE_MODEL")
+ENDPOINT = os.environ.get("CANON_MODELS", "http://127.0.0.1:9742").rstrip("/")
+MODEL = os.environ.get("JUDGE_MODEL", "judge")
 PARALLEL = int(os.environ.get("JUDGE_PARALLEL", "8"))
 CRITERIA = {
     "conflicts": "both cannot hold",
