@@ -5,7 +5,6 @@
                               those two texts, either way round, at the table's p;
                               `unrelated` for a pair it does not hold
     fake-judge crash          reads its input, prints half a line, exits 1
-    fake-judge slow           `unrelated` for each pair, 1.2 s apart
     fake-judge silent         `unrelated` for the first pair, then nothing for a minute
 
 A table is {"p": 0.9, "pairs": [{"new": "...", "old": "...", "relation": "..."}]}.
@@ -23,12 +22,11 @@ if os.environ.get("FAKE_JUDGE_LOG"):
 if sys.argv[1] == "crash":
     print('{"new_id": ', flush=True)
     sys.exit(1)
-if sys.argv[1] in ("slow", "silent"):
-    for i, q in enumerate(ask["pairs"]):
-        if i > 0:
-            time.sleep(1.2 if sys.argv[1] == "slow" else 60)
-        line = {"new_id": q["new_id"], "old_id": q["old_id"], "relation": "unrelated", "p": 0.9}
-        print(json.dumps(line), flush=True)
+if sys.argv[1] == "silent":
+    q = ask["pairs"][0]
+    line = {"new_id": q["new_id"], "old_id": q["old_id"], "relation": "unrelated", "p": 0.9}
+    print(json.dumps(line), flush=True)
+    time.sleep(60)
     sys.exit(0)
 table = json.load(open(sys.argv[1]))
 said = {frozenset((t["new"], t["old"])): t["relation"] for t in table["pairs"]}

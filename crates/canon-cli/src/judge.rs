@@ -63,30 +63,32 @@ pub fn ask(command: &str, pairs: &[Pair], silence: Duration) -> Answered {
         lines.map_while(Result::ok).try_for_each(|l| tx.send(l))
     });
     let (mut got, m) = (Vec::new(), pairs.len());
-    let mut heard = Instant::now();
+    let mut quiet = Quiet::new(Instant::now(), silence);
     crate::term::progress(&format!("0 of {m} pairs judged…"));
     loop {
         match lines.recv_timeout(Duration::from_secs(1)) {
             Ok(line) => {
                 got.extend(serde_json::from_str::<Answer>(&line).ok());
                 // At most a line a second, so a log of a long sweep stays readable.
-                if heard.elapsed().as_secs() >= 1 || got.len() == m {
+                if quiet.since(Instant::now()) >= 1 || got.len() == m {
                     crate::term::progress(&format!("{} of {m} pairs judged…", got.len()));
                 }
-                heard = Instant::now();
+                quiet.heard(Instant::now());
             }
             Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {
-                let quiet = heard.elapsed().as_secs();
-                if quiet >= silence.as_secs() {
+                let now = Instant::now();
+                if quiet.over(now) {
                     let _ = child.kill();
-                    return (got, fail(format!("went silent for {quiet}s")));
+                    let secs = quiet.since(now);
+                    return (got, fail(format!("went silent for {secs}s")));
                 }
                 // A line every five seconds of quiet, so a wait is seen.
-                if quiet > 0 && quiet.is_multiple_of(5) {
+                let secs = quiet.since(now);
+                if secs > 0 && secs.is_multiple_of(5) {
                     let n = got.len();
                     crate::term::progress(&format!(
-                        "{n} of {m} pairs judged, {quiet}s since the last…"
+                        "{n} of {m} pairs judged, {secs}s since the last…"
                     ));
                 }
             }
@@ -96,6 +98,32 @@ pub fn ask(command: &str, pairs: &[Pair], silence: Duration) -> Answered {
         Ok(status) if status.success() => (got, None),
         Ok(status) => (got, fail(format!("exited with {status}"))),
         Err(e) => (got, fail(format!("could not be waited on: {e}"))),
+    }
+}
+
+/// How long the judge has been quiet, against the longest silence allowed.
+/// Pure over the instants it is given, so the reset is tested without a clock.
+struct Quiet {
+    last: Instant,
+    limit: Duration,
+}
+
+impl Quiet {
+    fn new(start: Instant, limit: Duration) -> Self {
+        Self { last: start, limit }
+    }
+
+    /// A line arrived: the silence starts again.
+    fn heard(&mut self, now: Instant) {
+        self.last = now;
+    }
+
+    fn since(&self, now: Instant) -> u64 {
+        now.saturating_duration_since(self.last).as_secs()
+    }
+
+    fn over(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.last) >= self.limit
     }
 }
 
@@ -229,9 +257,26 @@ pub fn conflicts(args: &[String]) -> i32 {
 mod tests {
     use super::*;
 
-    /// fixtures/judge/fake-judge in `mode`, over four pairs, with a three-second
-    /// silence limit: wide of the 1.2 s between `slow`'s lines, under load too.
-    fn asked(mode: &str) -> Answered {
+    #[test]
+    fn every_line_starts_the_silence_again() {
+        // Lines every 2 s for 10 s against a 3 s limit: never over while they
+        // come, over once 3 s pass without one. Instants, not a clock.
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let mut quiet = Quiet::new(t0, Duration::from_secs(3));
+        for s in [2, 4, 6, 8, 10] {
+            assert!(!quiet.over(at(s)), "over at {s}s with a line 2 s before");
+            quiet.heard(at(s));
+        }
+        assert!(!quiet.over(at(12)));
+        assert!(quiet.over(at(13)));
+        assert_eq!(quiet.since(at(13)), 3);
+    }
+
+    #[test]
+    fn a_judge_that_goes_silent_is_stopped() {
+        // `silent` answers at most once and then sleeps a minute, so any limit
+        // proves it is stopped; zero means the first quiet tick stops it.
         let fake = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/judge/fake-judge");
         let olds = ["a", "b", "c", "d"];
         let pairs: Vec<Pair> = (olds.iter())
@@ -243,26 +288,10 @@ mod tests {
                 area: None,
             })
             .collect();
-        ask(
-            &format!("python3 {} {mode}", fake.display()),
-            &pairs,
-            Duration::from_secs(3),
-        )
-    }
-
-    #[test]
-    fn a_judge_that_keeps_answering_may_take_longer_than_the_silence_limit() {
-        // Four lines 1.2 s apart: 3.6 s in all, past the 3 s silence limit.
-        let (got, stopped) = asked("slow");
-        assert_eq!(stopped, None);
-        assert_eq!(got.len(), 4, "{got:?}");
-    }
-
-    #[test]
-    fn a_judge_that_goes_silent_is_stopped_and_keeps_what_it_said() {
-        let (got, stopped) = asked("silent");
-        assert_eq!(got.len(), 1, "{got:?}");
-        let why = stopped.expect("a silence stops it").0;
+        let command = format!("python3 {} silent", fake.display());
+        let (got, stopped) = ask(&command, &pairs, Duration::ZERO);
+        let why = stopped.expect("a silent judge is stopped").0;
         assert!(why.contains("went silent"), "{why}");
+        assert!(got.len() <= 1, "{got:?}");
     }
 }
