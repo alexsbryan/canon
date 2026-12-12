@@ -66,7 +66,7 @@ Four cards, one line each. Say the rest.
 | | **Part three. A country.** | | |
 | — | **Gödel card** — Article V can amend itself: the third level with nothing above it. He found it by reading | | |
 | 12 | the agent reads the founding documents cold | `canon draft --replay <run>` | recorded |
-| 13 | 283 contradictions proposed. Four of them, one wrong | a reader over the run file | no |
+| 13 | what a new rule changes: the Constitution's December meeting, added over the Articles' November one, and the judge flags it twice. The real one is amended, the wrong one dismissed, and the next sweep does not ask it again | `canon add` · `canon amend` · `canon dismiss` · `canon conflicts`, the rules and the recorded judge from the run file | recorded |
 | — | **close** — reading, or remembering? Five and four. Under the record, not above it. | | |
 | — | **curtain call** — a cat crosses the screen trailing a rainbow, and leaves Ostrom's line: *a resource arrangement that works in practice can work in theory.* | | |
 
@@ -409,7 +409,7 @@ and how to make each artifact again.
 | 10 | what a different rule would have done | `replay --rulings default --brief` | policy as a pure function; decided twice, diffed |
 | 11 | fourteen commons, one spine | `cargo test --test transfer_bar` | the same nine primitives; only the nouns change |
 | 12 | the founding documents, cold | `draft --replay <run>` | resolvers, at 12,672 words |
-| 13 | 283 tensions, four read aloud | a reader over the run file | — |
+| 13 | one new rule, two flags: one amended, one dismissed and settled | `add`, `amend`, `dismiss`, `conflicts` | the judge only answers; a ruled pair is settled and never asked again |
 
 ### The fixtures are ledgers, and the ledgers are verbs
 
@@ -473,9 +473,11 @@ The **founding run** (acts 12–13) is the same two verbs over
 carrying the same 27B: 850 calls, 676 of 676 comparison passes, 1h37m. The
 corpus itself is rebuilt from vendored National Archives and Avalon HTML by
 `fixtures/founding/build.py`, no network, no model; the eleven supersessions in
-its `truth.json` are parsed from the Archives' own notes. Act 13's reader,
-`scripts/founding-highlights.py`, opens that run file and prints four chosen
-pairs, the fourth chosen because it is wrong.
+its `truth.json` are parsed from the Archives' own notes. Its tension stage is
+re-recorded with the judge and vectors in `fixtures/judge/draft/`. Act 13's
+three rules come from that run file through `scripts/founding-highlights.py`,
+which finds the December rule the judge flagged against November and against
+one more, so the act follows the recording.
 
 ### The accepts are what `draft` writes when you say yes
 

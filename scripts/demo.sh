@@ -40,7 +40,9 @@ FOUNDING=fixtures/founding/runs/pod-27b/sweep/run-1788143950.json
 # The recordings' tension stage was recorded with these judges
 # (draft::tests::rerecord_judged_runs); a replay asks the same one.
 TAPE_JUDGE="python3 fixtures/judge/fake-judge fixtures/judge/draft/maple-house-demo-tape.json"
+TAPE_EMBED="python3 fixtures/judge/fake-embed fixtures/judge/draft/maple-house-demo-tape.vectors.json"
 FOUNDING_JUDGE="python3 fixtures/judge/fake-judge fixtures/judge/draft/founding-pod-27b-sweep.json"
+FOUNDING_EMBED="python3 fixtures/judge/fake-embed fixtures/judge/draft/founding-pod-27b-sweep.vectors.json"
 AUTO=0; OFFLINE=0
 for a in "$@"; do
   [ "$a" = "--auto" ] && AUTO=1
@@ -156,7 +158,7 @@ if [ -f "$TAPE" ]; then
     say "A recording: the 48 replies a real model gave to this command,"
     say "run back through the same steps."
   fi
-  CANON_JUDGE="$TAPE_JUDGE" run $CANON draft --replay "$TAPE"
+  CANON_JUDGE="$TAPE_JUDGE" CANON_EMBED="$TAPE_EMBED" run $CANON draft --replay "$TAPE"
   TAPED=1
 else
   say "Accept the first two guest rules. Then the two late reversals:"
@@ -552,15 +554,34 @@ if [ -f "$FOUNDING" ]; then
   FDEMO="$DEMO/founding"; rm -rf "$FDEMO"; mkdir -p "$FDEMO/.canon"
   export CANON_DIR="$FDEMO/.canon"
   $CANON init --profile house >/dev/null
-  CANON_JUDGE="$FOUNDING_JUDGE" run $CANON draft --replay "$FOUNDING"
+  CANON_JUDGE="$FOUNDING_JUDGE" CANON_EMBED="$FOUNDING_EMBED" run $CANON draft --replay "$FOUNDING"
   wait_
 
-  # ── act 14 · four of them ─────────────────────────────────
-  beat "Contradictions proposed. Four of them."
-  run python3 ./scripts/founding-highlights.py "$FOUNDING"
-  say "The fourth is wrong. It proposes things that aren't there."
-  say "That is why people review, one at a time. That is why every proposal"
-  say "has to quote its passage."
+  # ── act 14 · what it changes ──────────────────────────────
+  # Three rules out of that reading, picked from the run file by what they say:
+  # the judge flagged December against November, and against a third rule.
+  { IFS= read -r FLAGGED; IFS= read -r NOV; IFS= read -r DEC; IFS= read -r SAME; } \
+    < <(python3 ./scripts/founding-highlights.py "$FOUNDING") || exit 1
+  beat "What a new rule changes."
+  say "The judge flagged $FLAGGED pairs in that reading. Take one rule."
+  say "The Articles had Congress meet in November. Write that down, then add"
+  say "the Constitution's rule, and the judge reads it against what is there."
+  export CANON_DIR="$FDEMO/rules"
+  $CANON init --profile house >/dev/null
+  first() { "$@" 2>&1 | awk 'NR==1{print $1}'; }
+  NOV_ID=$(first $CANON add "$NOV"); SAME_ID=$(first $CANON add "$SAME")
+  export CANON_JUDGE="$FOUNDING_JUDGE"
+  run $CANON add "$DEC" 2>&1 | tee "$FDEMO/added"
+  DEC_ID=$(grep -o '^can-[0-9a-f]*' "$FDEMO/added")
+  hold
+  say "November against December is real: the Constitution moved the day."
+  say "Amend the old rule."
+  run $CANON amend "$NOV_ID" "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct." -m "The Constitution sets the day"
+  say "The other is wrong: canon already said those two look the same. Dismiss it."
+  run $CANON dismiss "$DEC_ID" "$SAME_ID"
+  say "Sweep again. A pair someone ruled on is never asked again."
+  run $CANON conflicts
+  unset CANON_JUDGE
   wait_
 
   # ── close ─────────────────────────────────────────────────

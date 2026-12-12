@@ -1,37 +1,33 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pull a few of the founding run's own proposals out for the stage.
+"""The founding run's flags that act 14 of scripts/demo.sh plays, read from the run.
 
-Dozens of tensions is not a demo. This prints four of them, by candidate index, from
-the artifact of the completed sweep — the model's real words, not a summary.
+    founding-highlights.py <run.json>
 
-**The fourth one is wrong on purpose.** A demo that only shows the hits is
-selling; the honest beat is the good one, then the bad one, then the reason
-review is one at a time and there is no `--accept-all`.
+Prints four lines: how many tensions the run's judge flagged; the Articles' rule
+that Congress meets in November; the Constitution's, in December, which the
+judge flagged against it; and another rule the judge flagged against December,
+the wrong one the act dismisses. Exits 1, saying which, when the run lacks one.
 """
-import json, sys, glob
+import json
+import sys
 
-RUN = sys.argv[1] if len(sys.argv) > 1 else \
-    "fixtures/founding/runs/pod-27b/sweep/run-1788143950.json"
+run = json.load(open(sys.argv[1]))
+text = lambda p: run["candidates"][run["kept"][p]]["text"]
+pairs = [(text(t["a"]), text(t["b"])) for t in run["tensions"]]
 
-SHOW = [
-    ((1, 89),    "The one everybody feels"),
-    ((3, 4),     "The Declaration, arguing with itself"),
-    ((24, 94),   "The Articles against the Constitution that replaced them"),
-    ((288, 161), "AND ONE IT GOT WRONG — read the reason against the two rules"),
-]
 
-d = json.load(open(RUN))
-c = {i: x["text"] for i, x in enumerate(d["candidates"])}
-by = {(t.get("a"), t.get("b")): t for t in d["tensions"]}
+def find(test, what):
+    for a, b in pairs:
+        for x, y in ((a, b), (b, a)):
+            if test(x, y):
+                return x, y
+    sys.exit(f"{sys.argv[1]}: no tension {what}; re-record it (draft::tests::rerecord_judged_runs)")
 
-print(f"\n{len(d['candidates'])} rules read from the founding documents. "
-      f"{len(d['tensions'])} contradictions proposed. Four of them:\n")
-for (a, b), label in SHOW:
-    t = by.get((a, b)) or by.get((b, a))
-    if not t:
-        continue
-    print(f"\033[1m{label}\033[0m")
-    print(f"    {c[a][:150]}")
-    print(f"    {c[b][:150]}")
-    print(f"  \033[2mwhy: {(t.get('reason') or '')[:230]}\033[0m\n")
+
+december, november = find(
+    lambda x, y: "first Monday in December" in x and "first Monday in November" in y,
+    "between the Congress of December and that of November",
+)
+_, wrong = find(lambda x, y: x == december and y != november, "against December but November's")
+print(len(pairs), november, december, wrong, sep="\n")
