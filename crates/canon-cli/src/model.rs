@@ -254,7 +254,8 @@ impl Tape {
     }
 }
 
-#[derive(Debug)]
+/// A clone shares the tape, the busy streak and the served model: one per run.
+#[derive(Debug, Clone)]
 pub struct Client {
     agent: ureq::Agent,
     endpoint: String,
@@ -477,16 +478,8 @@ impl Client {
     /// (§10.6); this narrows an acquired one to a leg.
     pub fn with_model(&self, model: &str) -> Self {
         Self {
-            agent: self.agent.clone(),
-            endpoint: self.endpoint.clone(),
             model: model.to_string(),
-            wire: self.wire,
-            api_key: self.api_key.clone(),
-            // One tape per RUN, shared by every leg's client.
-            tape: self.tape.clone(),
-            busy_streak: self.busy_streak.clone(),
-            served: self.served.clone(),
-            max_tokens: self.max_tokens,
+            ..self.clone()
         }
     }
 
