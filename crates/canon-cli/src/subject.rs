@@ -111,17 +111,9 @@ impl Resolver for SameThing {
     /// The index of the member that represents this one.
     type Reading = usize;
 
-    fn name(&self) -> &'static str {
-        "same"
-    }
-
-    fn system(&self) -> &'static str {
-        SYSTEM
-    }
-
-    fn schema(&self) -> &'static Schema {
-        &SCHEMA
-    }
+    const NAME: &'static str = "same";
+    const SYSTEM: &'static str = SYSTEM;
+    const SCHEMA: &'static Schema = &SCHEMA;
 
     /// Represents itself, which refuses the fold. The refusing default this
     /// reader needs: anything the model leaves unsaid must not merge.
@@ -140,7 +132,6 @@ fn partition(client: &Client, group: &[&str]) -> Result<Vec<usize>, ModelError> 
         client,
         &SameThing,
         &offered,
-        "Rules:",
         "For each rule, which is the smallest-numbered rule governing the same thing?",
     )?;
     for r in got.rules {

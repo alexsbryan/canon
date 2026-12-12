@@ -154,15 +154,15 @@ pub trait Resolver {
     type Reading;
 
     /// The key the answer object is returned under.
-    fn name(&self) -> &'static str;
+    const NAME: &'static str;
 
     /// What the model is told it is doing. Succinct and non-contradictory:
     /// asking for two things at once is what small models handle worst, and
     /// it is the documented cause of the one prompt regression here.
-    fn system(&self) -> &'static str;
+    const SYSTEM: &'static str;
 
     /// The shape the answer must take.
-    fn schema(&self) -> &'static Schema;
+    const SCHEMA: &'static Schema;
 
     /// The reading for an item the model said nothing about.
     ///
@@ -177,19 +177,18 @@ pub trait Resolver {
     }
 }
 
-/// Ask a resolver's question about a numbered list.
+/// Ask a resolver's question about a numbered list of rules.
 ///
 /// The one place a resolver's prompt is assembled, so the numbering the model
 /// sees and the numbering [`Offered::at`] checks against cannot drift apart.
 pub fn ask<R: Resolver, T: DeserializeOwned>(
     client: &Client,
-    resolver: &R,
+    _: &R,
     offered: &Offered,
-    heading: &str,
     question: &str,
 ) -> Result<T, ModelError> {
-    let user = format!("{heading}\n{}\n{question}\n", offered.numbered());
-    client.complete_json(resolver.system(), &user, resolver.name(), resolver.schema())
+    let user = format!("Rules:\n{}\n{question}\n", offered.numbered());
+    client.complete_json(R::SYSTEM, &user, R::NAME, R::SCHEMA)
 }
 
 #[cfg(test)]

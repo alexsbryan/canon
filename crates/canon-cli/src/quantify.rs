@@ -341,17 +341,9 @@ impl Resolver for Quantities {
     /// default this reader needs.
     type Reading = Vec<Quantity>;
 
-    fn name(&self) -> &'static str {
-        "quantities"
-    }
-
-    fn system(&self) -> &'static str {
-        SYSTEM
-    }
-
-    fn schema(&self) -> &'static Schema {
-        &SCHEMA
-    }
+    const NAME: &'static str = "quantities";
+    const SYSTEM: &'static str = SYSTEM;
+    const SCHEMA: &'static Schema = &SCHEMA;
 
     fn unread(&self, _index: usize) -> Vec<Quantity> {
         Vec::new()
@@ -365,7 +357,6 @@ fn read_block(client: &Client, block: &[&str]) -> Result<Vec<Vec<Quantity>>, Mod
         client,
         &Quantities,
         &offered,
-        "Rules:",
         "List the quantities each rule states.",
     )?;
     for mut r in got.rules {
