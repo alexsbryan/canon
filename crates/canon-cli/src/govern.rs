@@ -38,14 +38,12 @@ pub(crate) fn rule_from(args: &[String], base: &str) -> Result<Rule, String> {
             let (n, d) = raw
                 .split_once('/')
                 .ok_or("--of takes a fraction like 2/3")?;
-            let numerator: u32 = n
-                .trim()
-                .parse()
-                .map_err(|_| "--of takes a fraction like 2/3")?;
-            let denominator: u32 = d
-                .trim()
-                .parse()
-                .map_err(|_| "--of takes a fraction like 2/3")?;
+            let part = |s: &str| {
+                s.trim()
+                    .parse::<u32>()
+                    .map_err(|_| "--of takes a fraction like 2/3")
+            };
+            let (numerator, denominator) = (part(n)?, part(d)?);
             if denominator == 0 || numerator > denominator {
                 return Err(format!("`{raw}` is not a share of a whole"));
             }
@@ -117,13 +115,14 @@ fn outcome(raw: &str) -> Result<Outcome, String> {
     }
 }
 
+fn area(raw: &str) -> Result<Scope, String> {
+    Scope::new(raw).ok_or_else(|| {
+        format!("`{raw}` is not an area: a dotted path like `house.kitchen`, no empty parts")
+    })
+}
+
 fn scope_from(args: &[String]) -> Result<Option<Scope>, String> {
-    match flag(args, "--area") {
-        None => Ok(None),
-        Some(raw) => Scope::new(raw).map(Some).ok_or_else(|| {
-            format!("`{raw}` is not an area: a dotted path like `house.kitchen`, no empty parts")
-        }),
-    }
+    flag(args, "--area").map(area).transpose()
 }
 
 // ── canon policy ────────────────────────────────────────────
@@ -147,31 +146,29 @@ pub fn policy(args: &[String]) -> i32 {
             // and the difference is visible on the way in.
             let own = flag(args, "-m").filter(|m| !m.trim().is_empty());
             let text = own.map_or_else(|| rule.prose(), str::to_string);
-            match write(
+            let act = or_fail!(write(
                 &d,
                 ActKind::Policy {
                     text: text.clone(),
                     rule: rule.clone(),
                     scope: scope.clone(),
                 },
-            ) {
-                Ok(act) => crate::cmds::governed(&d, &act.id, || {
-                    println!("{}  {}", act.id, rule.name());
-                    println!("  {text}");
-                    if own.is_none() {
-                        println!("  (our words, not yours — `-m` says it in the house's own)");
-                    }
-                    match scope {
-                        Some(s) => println!("  governs {s} and everything under it"),
-                        None => println!("  governs this canon"),
-                    }
-                    // Under `governs: all` this is a proposal, and the person
-                    // who typed it hears so here, the way `ratification set`
-                    // says it.
-                    crate::cmds::report_status(&d, &act.id);
-                }),
-                Err(e) => fail(e),
-            }
+            ));
+            crate::cmds::governed(&d, &act.id, || {
+                println!("{}  {}", act.id, rule.name());
+                println!("  {text}");
+                if own.is_none() {
+                    println!("  (our words, not yours — `-m` says it in the house's own)");
+                }
+                match scope {
+                    Some(s) => println!("  governs {s} and everything under it"),
+                    None => println!("  governs this canon"),
+                }
+                // Under `governs: all` this is a proposal, and the person
+                // who typed it hears so here, the way `ratification set`
+                // says it.
+                crate::cmds::report_status(&d, &act.id);
+            })
         }
         Some("show") | None => {
             let (_, _, canon) = or_fail!(load());
@@ -317,7 +314,7 @@ pub fn ratification(args: &[String]) -> i32 {
             let (governs, personal) = or_fail!(knobs(args, &canon, scope.as_ref()));
             let own = flag(args, "-m").filter(|m| !m.trim().is_empty());
             let text = own.map_or_else(|| rule.prose(), str::to_string);
-            match write(
+            let act = or_fail!(write(
                 &d,
                 ActKind::Ratification {
                     text: text.clone(),
@@ -326,19 +323,17 @@ pub fn ratification(args: &[String]) -> i32 {
                     governs: Some(governs),
                     personal,
                 },
-            ) {
-                Ok(act) => crate::cmds::governed(&d, &act.id, || {
-                    println!("{}  {}", act.id, rule.name());
-                    println!("  {text}");
-                    match &scope {
-                        Some(s) => println!("  how rules are made in {s} and everything under it"),
-                        None => println!("  how rules are made in this canon"),
-                    }
-                    // The change is judged under the rule it is changing.
-                    crate::cmds::report_status(&d, &act.id);
-                }),
-                Err(e) => fail(e),
-            }
+            ));
+            crate::cmds::governed(&d, &act.id, || {
+                println!("{}  {}", act.id, rule.name());
+                println!("  {text}");
+                match &scope {
+                    Some(s) => println!("  how rules are made in {s} and everything under it"),
+                    None => println!("  how rules are made in this canon"),
+                }
+                // The change is judged under the rule it is changing.
+                crate::cmds::report_status(&d, &act.id);
+            })
         }
         Some("show") | None => {
             let (_, _, canon) = or_fail!(load());
@@ -498,10 +493,8 @@ pub fn allocation(args: &[String]) -> i32 {
                     "unknown allocation rule `{base}` — this build ships rotation"
                 ));
             }
-            let scope = match scope_from(args) {
-                Ok(Some(s)) => s,
-                Ok(None) => return fail("an allocation rule needs --area <area>"),
-                Err(e) => return fail(e),
+            let Some(scope) = or_fail!(scope_from(args)) else {
+                return fail("an allocation rule needs --area <area>");
             };
             // Where the order comes from. The draw's contribution is its
             // SEED, not its seats: ordering everyone is a different question
@@ -541,27 +534,23 @@ pub fn allocation(args: &[String]) -> i32 {
             let (d, _, _) = or_fail!(load());
             let own = flag(args, "-m").filter(|m| !m.trim().is_empty());
             let text = own.map_or_else(|| rule.prose(), str::to_string);
-            match write(
+            let act = or_fail!(write(
                 &d,
                 ActKind::Allocation {
                     text: text.clone(),
                     rule: rule.clone(),
                     scope: scope.clone(),
                 },
-            ) {
-                Ok(act) => {
-                    let code = crate::cmds::governed(&d, &act.id, || {
-                        println!("{}  {}", act.id, rule.name());
-                        println!("  {text}");
-                        println!("  shares {scope} and everything under it");
-                    });
-                    if code == 0 {
-                        println!("\n  whose turn is it:  canon pool {scope}");
-                    }
-                    code
-                }
-                Err(e) => fail(e),
+            ));
+            let code = crate::cmds::governed(&d, &act.id, || {
+                println!("{}  {}", act.id, rule.name());
+                println!("  {text}");
+                println!("  shares {scope} and everything under it");
+            });
+            if code == 0 {
+                println!("\n  whose turn is it:  canon pool {scope}");
             }
+            code
         }
         Some("show") | None => {
             let (_, _, canon) = or_fail!(load());
@@ -594,10 +583,7 @@ pub fn pool(args: &[String]) -> i32 {
     let (_, _, canon) = or_fail!(load());
     let at = match flag(args, "--at") {
         None => store::now(),
-        Some(d) => match canon_core::date::parse_ymd(d) {
-            Some(ts) => ts,
-            None => return fail(format!("`{d}` is not a date")),
-        },
+        Some(d) => or_fail!(canon_core::date::parse_ymd(d).ok_or(format!("`{d}` is not a date"))),
     };
     let schedule = or_fail!(canon.pool_at(&scope, at));
     if has(args, "--json") {
@@ -666,10 +652,7 @@ pub fn decide(args: &[String]) -> i32 {
     };
     let (outcome, authority) = match (ruled, flag(args, "--outcome"), flag(args, "--authority")) {
         (Some(r), None, None) => r,
-        (None, Some(o), Some(a)) => match (outcome(o), authority(a)) {
-            (Ok(o), Ok(a)) => (o, a),
-            (Err(e), _) | (_, Err(e)) => return fail(e),
-        },
+        (None, Some(o), Some(a)) => (or_fail!(outcome(o)), or_fail!(authority(a))),
         _ => {
             return fail(
                 "decide takes allow|deny, or --outcome and --authority, never both — \
@@ -893,11 +876,7 @@ pub fn who(args: &[String]) -> i32 {
     let Some(raw) = pos.first() else {
         return who_holds_the_canon(args);
     };
-    let Some(scope) = Scope::new(raw) else {
-        return fail(format!(
-            "`{raw}` is not an area: a dotted path like `house.kitchen`, no empty parts"
-        ));
-    };
+    let scope = or_fail!(area(raw));
     let (_, _, canon) = or_fail!(load());
     let now = store::now();
     let deciders = canon.who_decides(&scope, now);
@@ -974,11 +953,9 @@ pub fn grant(args: &[String]) -> i32 {
         return fail(e);
     }
     let scope = or_fail!(crate::cmds::parse_area(pos[1]));
-    let horizon = match flag(args, "--until").map(canon_core::date::parse_ymd) {
-        None => None,
-        Some(Some(ts)) => Some(ts),
-        Some(None) => return fail("--until takes a date like 2026-12-31"),
-    };
+    let until = flag(args, "--until")
+        .map(|d| canon_core::date::parse_ymd(d).ok_or("--until takes a date like 2026-12-31"));
+    let horizon = or_fail!(until.transpose());
     let (d, _, _) = or_fail!(load());
     let rationale = flag(args, "-m").unwrap_or_default();
     let act = or_fail!(give(
@@ -1164,19 +1141,15 @@ pub fn answer_request(
         )));
     }
     let why = format!("approves {}: {because}", a.id);
-    Some(
-        match give(d, &me, holder, area, horizon, why.trim_end_matches(": ")) {
-            Ok(_) => {
-                let to = horizon.map_or(String::new(), |h| format!(" until {}", store::ymd(h)));
-                println!(
-                    "{}  approved by {me}: {holder} is in charge of {area}{to}",
-                    a.id
-                );
-                0
-            }
-            Err(e) => fail(e),
-        },
-    )
+    if let Err(e) = give(d, &me, holder, area, horizon, why.trim_end_matches(": ")) {
+        return Some(fail(e));
+    }
+    let to = horizon.map_or(String::new(), |h| format!(" until {}", store::ymd(h)));
+    println!(
+        "{}  approved by {me}: {holder} is in charge of {area}{to}",
+        a.id
+    );
+    Some(0)
 }
 
 /// Step back from a scope, or stand someone down from one.
@@ -1223,26 +1196,24 @@ pub fn withdraw(args: &[String]) -> i32 {
         ));
     }
     let (d, _, _) = or_fail!(load());
-    match write(
+    let act = or_fail!(write(
         &d,
         ActKind::Withdraw {
             holder: pos[0].to_string(),
             scope: scope.clone(),
             rationale: flag(args, "-m").unwrap_or_default().to_string(),
         },
-    ) {
-        // Standing somebody else down takes standing over the scope, and
-        // the fold said so while this printed success anyway.
-        Ok(act) => match crate::cmds::governed(&d, &act.id, || {
-            println!(
-                "{} is no longer in charge of {scope}, or anything under it",
-                pos[0]
-            )
-        }) {
-            0 => ask_on_the_way_out(&d, ask),
-            refused => refused,
-        },
-        Err(e) => fail(e),
+    ));
+    // Standing somebody else down takes standing over the scope, and
+    // the fold said so while this printed success anyway.
+    match crate::cmds::governed(&d, &act.id, || {
+        println!(
+            "{} is no longer in charge of {scope}, or anything under it",
+            pos[0]
+        )
+    }) {
+        0 => ask_on_the_way_out(&d, ask),
+        refused => refused,
     }
 }
 
@@ -1277,14 +1248,10 @@ fn ask_on_the_way_out(d: &std::path::Path, ask: Option<&str>) -> i32 {
         store::now(),
         canon_core::ANONYMOUS,
     );
-    match store::append(d, &act) {
-        Ok(()) => {
-            println!("{}  ? {question}", act.id);
-            println!("  recorded without your name; it sits next to your withdrawal in the log, so treat the anonymity as thin.");
-            0
-        }
-        Err(e) => fail(e),
-    }
+    or_fail!(store::append(d, &act));
+    println!("{}  ? {question}", act.id);
+    println!("  recorded without your name; it sits next to your withdrawal in the log, so treat the anonymity as thin.");
+    0
 }
 
 /// Put a commitment in a scope.
@@ -1343,13 +1310,8 @@ pub fn position(args: &[String]) -> i32 {
 /// then counts under that subject.
 pub fn take(args: &[String], about: &str, toward: bool, because: &str) -> i32 {
     let (d, _, canon) = or_fail!(load());
-    let citing = match flag(args, "--citing") {
-        None => None,
-        Some(needle) => match crate::explain::resolve(&canon, needle) {
-            Ok(i) => Some(i),
-            Err(e) => return fail(e),
-        },
-    };
+    let citing = flag(args, "--citing").map(|needle| crate::explain::resolve(&canon, needle));
+    let citing = or_fail!(citing.transpose());
     let act = or_fail!(crate::cmds::answer(
         &d,
         &store::actor(),
@@ -1698,23 +1660,18 @@ fn overruled(
                 _ => false,
             }
     });
-    match (later, &c.disposition) {
-        (Some(x), canon_core::Disposition::Tolerated { .. }) => {
-            format!(
-                "\n    overruled by {}, {}: carried knowingly",
-                x.actor,
-                store::ymd(x.ts_unix)
-            )
-        }
-        (Some(x), canon_core::Disposition::Dismissed { .. }) => {
-            format!(
-                "\n    overruled by {}, {}: not a conflict",
-                x.actor,
-                store::ymd(x.ts_unix)
-            )
-        }
-        _ => String::new(),
-    }
+    let how = match &c.disposition {
+        canon_core::Disposition::Tolerated { .. } => "carried knowingly",
+        canon_core::Disposition::Dismissed { .. } => "not a conflict",
+        _ => return String::new(),
+    };
+    later.map_or(String::new(), |x| {
+        format!(
+            "\n    overruled by {}, {}: {how}",
+            x.actor,
+            store::ymd(x.ts_unix)
+        )
+    })
 }
 
 // ── canon second ────────────────────────────────────────────
@@ -1776,17 +1733,13 @@ pub fn second(args: &[String]) -> i32 {
             "someone seconded {id} in the same second — run it again"
         ));
     }
-    match store::append(&d, &act) {
-        Ok(()) => {
-            let n = canon.seconds(&id) + 1;
-            println!("{id}  seconded ({n} second(s))");
-            println!("  recorded without your name.");
-            println!(
-                "  its time, and the commit that carries it, can point to you, so treat the \
-                 anonymity as thin."
-            );
-            0
-        }
-        Err(e) => fail(e),
-    }
+    or_fail!(store::append(&d, &act));
+    let n = canon.seconds(&id) + 1;
+    println!("{id}  seconded ({n} second(s))");
+    println!("  recorded without your name.");
+    println!(
+        "  its time, and the commit that carries it, can point to you, so treat the \
+         anonymity as thin."
+    );
+    0
 }
