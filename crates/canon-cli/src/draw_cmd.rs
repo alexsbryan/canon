@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use canon_core::{ActId, ActKind};
+use canon_core::ActKind;
 use canon_readers::Draws as _;
 
 use crate::cmds::{fail, flag, has, load, or_fail, positionals, write};
@@ -54,15 +54,17 @@ fn fresh_secret() -> Result<String, String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-pub(crate) fn resolve_draw(canon: &canon_core::Canon, needle: &str) -> Result<ActId, String> {
-    let hits: Vec<&ActId> = canon
+pub(crate) fn resolve_draw<'a>(
+    canon: &'a canon_core::Canon,
+    needle: &str,
+) -> Result<&'a canon_core::draw::Committed, String> {
+    let hits: Vec<&canon_core::draw::Committed> = canon
         .draws()
         .iter()
-        .map(|d| &d.act)
-        .filter(|id| id.as_str().starts_with(needle))
+        .filter(|d| d.act.as_str().starts_with(needle))
         .collect();
     match hits.len() {
-        1 => Ok(hits[0].clone()),
+        1 => Ok(hits[0]),
         0 => Err(format!(
             "no draw matching `{needle}` — `canon draw` lists them"
         )),
@@ -139,12 +141,8 @@ fn seal(_args: &[String], pos: &[&str]) -> i32 {
         return fail("usage: canon draw seal <draw-id>");
     };
     let (d, _, canon) = or_fail!(load());
-    let commit = or_fail!(resolve_draw(&canon, needle));
-    let announced = canon
-        .draws()
-        .iter()
-        .find(|x| x.act == commit)
-        .expect("resolved");
+    let announced = or_fail!(resolve_draw(&canon, needle));
+    let commit = announced.act.clone();
     let now = store::now();
     if now >= announced.after_ts {
         return fail(format!(
@@ -191,12 +189,8 @@ fn open(args: &[String], pos: &[&str]) -> i32 {
         return fail("usage: canon draw open <draw-id>");
     };
     let (d, _, canon) = or_fail!(load());
-    let commit = or_fail!(resolve_draw(&canon, needle));
-    let announced = canon
-        .draws()
-        .iter()
-        .find(|x| x.act == commit)
-        .expect("resolved");
+    let announced = or_fail!(resolve_draw(&canon, needle));
+    let commit = announced.act.clone();
     if store::now() < announced.after_ts {
         return fail(format!(
             "the boundary is {} — opening now would hand your secret to anyone who has \
@@ -238,8 +232,8 @@ fn show(args: &[String], pos: &[&str]) -> i32 {
         return fail("usage: canon draw show <draw-id>");
     };
     let (_, _, canon) = or_fail!(load());
-    let commit = or_fail!(resolve_draw(&canon, needle));
-    match canon.draw(&commit) {
+    let commit = &or_fail!(resolve_draw(&canon, needle)).act;
+    match canon.draw(commit) {
         Ok(drawn) => {
             if has(args, "--json") {
                 crate::cmds::print_json(&drawn);

@@ -522,10 +522,10 @@ pub fn allocation(args: &[String]) -> i32 {
                 // the draw's own lookup rather than the commitment one.
                 (None, Some(id)) => {
                     let (_, _, canon) = or_fail!(load());
-                    match crate::draw_cmd::resolve_draw(&canon, id) {
-                        Ok(commit) => canon_core::Order::FromDraw { commit },
-                        Err(e) => return fail(e),
-                    }
+                    let commit = or_fail!(crate::draw_cmd::resolve_draw(&canon, id))
+                        .act
+                        .clone();
+                    canon_core::Order::FromDraw { commit }
                 }
                 (None, None) => canon_core::Order::Holders,
             };
