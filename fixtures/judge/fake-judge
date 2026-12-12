@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 """A judge for tests: answers canon's judge wire from a recorded table.
 
-    fake-judge <table.json>   `changes` at the table's p for a recorded supersede pair,
-                              either way round, and `unrelated` for any other pair
+    fake-judge <table.json>   for each pair asked, the relation the table records for
+                              those two texts, either way round, at the table's p;
+                              `unrelated` for a pair it does not hold
     fake-judge crash          reads its input, prints half a line, exits 1
+
+A table is {"p": 0.9, "pairs": [{"new": "...", "old": "...", "relation": "..."}]}.
+With FAKE_JUDGE_LOG set, each run appends one line to that file.
 """
 import json
+import os
 import sys
 
 ask = json.load(sys.stdin)
+if os.environ.get("FAKE_JUDGE_LOG"):
+    with open(os.environ["FAKE_JUDGE_LOG"], "a") as log:
+        log.write(f"{len(ask['pairs'])} pair(s)\n")
 if sys.argv[1] == "crash":
-    print('{"id": ', flush=True)
+    print('{"new_id": ', flush=True)
     sys.exit(1)
 table = json.load(open(sys.argv[1]))
-pairs = {frozenset((s["new"], s["old"])) for s in table["supersedes"]}
-for c in ask["candidates"]:
-    relation = "changes" if frozenset((ask["new"], c["text"])) in pairs else "unrelated"
-    print(json.dumps({"id": c["id"], "relation": relation, "p": table["p"]}))
+said = {frozenset((t["new"], t["old"])): t["relation"] for t in table["pairs"]}
+for q in ask["pairs"]:
+    relation = said.get(frozenset((q["new"], q["old"])), "unrelated")
+    print(json.dumps({"new_id": q["new_id"], "old_id": q["old_id"], "relation": relation, "p": table["p"]}))

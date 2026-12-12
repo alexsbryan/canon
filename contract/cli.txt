@@ -9,7 +9,7 @@ area    |
 check  --about --amends --area  | --allow-remote --irreversible --json
 close  -m  |
 config    |
-conflicts    | --allow-remote --json
+conflicts    | --json
 decide  --authority --citing --outcome -m  |
 diff    | --json --propose --upstream
 dismiss  -m  |

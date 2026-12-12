@@ -919,9 +919,8 @@ fn in_flight(chunks: Vec<Chunk>, candidates: Vec<Candidate>) -> DraftRun {
         duplicates: Vec::new(),
         kept: Vec::new(),
         tensions: Vec::new(),
-        tension_passes: 0,
-        tension_passes_unread: Vec::new(),
-        tension_schedule: None,
+        tension_pairs: 0,
+        tension_unjudged: Vec::new(),
         failed: None,
         stopped_after: None,
         checkpoint: None,
@@ -1726,4 +1725,69 @@ fn every_recorded_run_here_reads_back_with_its_quotes_in_their_passages() {
         }
     }
     assert!(read >= 20, "found only {read} runs");
+}
+
+/// The draft runs the demo and the bar read, and the table each one's judge
+/// answers from.
+const JUDGED_RUNS: [(&str, &str); 3] = [
+    (
+        "maple-house/runs/demo-tape/run.json",
+        "maple-house-demo-tape",
+    ),
+    (
+        "founding/runs/pod-27b/sweep/run-1788143950.json",
+        "founding-pod-27b-sweep",
+    ),
+    (
+        "founding/runs/qwen-27b/run-1787735501.json",
+        "founding-qwen-27b",
+    ),
+];
+
+/// Re-record the tension stage of the fixture runs with a recorded judge,
+/// leaving every other stage as it was recorded.
+///
+/// The judge is `fixtures/judge/fake-judge` over `fixtures/judge/draft/<run>`:
+/// `conflicts` for each pair the run's batched model comparison proposed,
+/// `unrelated` for any other. A table is written once, from the run as the
+/// model left it, and read thereafter, so a second re-record changes nothing.
+/// What the re-recorded run then holds is that model's verdicts on the pairs
+/// the shortlist reaches, so the bar scores the shortlist's reach under them.
+#[test]
+#[ignore = "rewrites fixture runs: cargo test --bin canon rerecord_judged_runs -- --ignored"]
+fn rerecord_judged_runs() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    for (run_path, name) in JUDGED_RUNS {
+        let path = fixtures.join(run_path);
+        let raw = std::fs::read_to_string(&path).unwrap();
+        let mut run: DraftRun<String> = serde_json::from_str(&raw).unwrap();
+        let table = fixtures.join(format!("judge/draft/{name}.json"));
+        if !table.exists() {
+            // The batched stage numbered the BEARING kept candidates.
+            let texts: Vec<&str> = (run.kept.iter())
+                .filter(|i| run.candidates[**i].kind.bears())
+                .map(|i| run.candidates[*i].text.as_str())
+                .collect();
+            let pairs: Vec<_> = (run.tensions.iter())
+                .map(|t| json!({"new": texts[t.a], "old": texts[t.b], "relation": "conflicts"}))
+                .collect();
+            let about = format!(
+                "The tensions the batched model comparison proposed in fixtures/{run_path}, \
+                 as text pairs, before its tension stage was re-recorded with this table."
+            );
+            let body = json!({"about": about, "p": 0.9, "pairs": pairs});
+            std::fs::create_dir_all(table.parent().unwrap()).unwrap();
+            std::fs::write(&table, serde_json::to_string_pretty(&body).unwrap() + "\n").unwrap();
+        }
+        let judge = format!(
+            "python3 {} {}",
+            fixtures.join("judge/fake-judge").display(),
+            table.display()
+        );
+        let (found, pairs, unjudged) = judged(Some(&judge), &run.candidates, &run.kept);
+        assert!(unjudged.is_empty(), "{name}: {unjudged:?}");
+        (run.tensions, run.tension_pairs, run.tension_unjudged) = (found, pairs, unjudged);
+        run.tape.retain(|e| e.stage != "tensions");
+        std::fs::write(&path, serde_json::to_string_pretty(&run).unwrap()).unwrap();
+    }
 }

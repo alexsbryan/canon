@@ -42,7 +42,6 @@ mod sources;
 mod status;
 mod store;
 mod subject;
-mod tensions;
 mod term;
 #[cfg(test)]
 mod testing;

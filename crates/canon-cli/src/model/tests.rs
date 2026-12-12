@@ -715,7 +715,6 @@ fn every_schema_is_json() {
         ("groups", crate::draft::DEDUPE_SCHEMA),
         ("quantities", crate::quantify::SCHEMA),
         ("same", crate::subject::SCHEMA),
-        ("tensions", crate::tensions::SCHEMA),
         ("bearings", crate::check::SCHEMA),
         ("changes", crate::rebase::SCHEMA),
     ] {

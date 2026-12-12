@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Pull a few of the founding run's own proposals out for the stage.
 
-283 tensions is not a demo. This prints four of them, by candidate index, from
+Dozens of tensions is not a demo. This prints four of them, by candidate index, from
 the artifact of the completed sweep — the model's real words, not a summary.
 
 **The fourth one is wrong on purpose.** A demo that only shows the hits is

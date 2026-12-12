@@ -226,7 +226,7 @@ pub(crate) const SCHEMA: Schema = Schema::new(
 ///
 /// Independent work batches; comparative work does not. Each rule's
 /// quantities depend on nothing but that rule, so this is a throughput knob
-/// and not the attention cliff `tensions::BATCH` is guarding.
+/// and not an attention cliff like the one the batched tension stage had.
 const BATCH: usize = 10;
 
 /// A rule's quantities and its citation's, read in one call.

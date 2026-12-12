@@ -3,28 +3,29 @@
 //! rules near it. canon decides which pairs to ask about and what to show
 //! (`similar::relate`); the judge only answers, and never writes an act.
 //!
-//! The wire, so any language can answer: canon runs the command once, writes
-//! `{"new": "...", "candidates": [{"id", "text", "area"}]}` to its stdin and
-//! reads JSON lines `{"id", "relation", "p"}` from its stdout. A nonzero exit,
-//! no answer within [`model::READ_TIMEOUT_SECS`], or a line that does not
-//! parse makes the pairs it covers could-not-judge, reported, never a pass.
-//! `contrib/judge-decision` speaks it for any decision model.
+//! The wire, so any language can answer: canon runs the command once per
+//! check, writes `{"pairs": [{"new_id", "new", "old_id", "old", "area"}]}` to
+//! its stdin and reads JSON lines `{"new_id", "old_id", "relation", "p"}` from
+//! its stdout. A nonzero exit, no answer within [`model::READ_TIMEOUT_SECS`],
+//! or a line that does not parse makes the pairs it covers could-not-judge,
+//! reported, never a pass. `contrib/judge-decision` speaks it for any
+//! decision model.
 
 use std::io::{Read as _, Write as _};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use canon_core::{ActId, Canon, Commitment};
+use canon_core::{ActId, Canon};
 
 use crate::cmds::or_fail;
 use crate::config::Config;
 use crate::model;
-use crate::similar::{self, Answer, JudgeError, Pair, Report};
+use crate::similar::{self, Answer, JudgeError, Pair, Report, Rule};
 
 /// What is printed instead of a verdict when nobody can answer. Never "no
 /// conflicts": that is said only when a judge did answer.
-const UNSET: &str = "not checked: no judge configured (canon config set judge \"<command>\")";
+pub const UNSET: &str = "not checked: no judge configured (canon config set judge \"<command>\")";
 
 /// The configured command, `CANON_JUDGE` first.
 pub fn configured(dir: &Path) -> Option<String> {
@@ -36,7 +37,7 @@ pub fn configured(dir: &Path) -> Option<String> {
 
 /// Run the judge once over `pairs`. The command is split on whitespace and
 /// run directly, no shell, as `$PAGER` is in review.rs.
-pub fn ask(command: &str, new: &str, pairs: &[Pair]) -> Result<Vec<Answer>, JudgeError> {
+pub fn ask(command: &str, pairs: &[Pair]) -> Result<Vec<Answer>, JudgeError> {
     let fail = |e: String| JudgeError(format!("the judge `{command}` {e}"));
     let mut words = command.split_whitespace();
     let mut child = Command::new(words.next().unwrap_or_default())
@@ -45,7 +46,8 @@ pub fn ask(command: &str, new: &str, pairs: &[Pair]) -> Result<Vec<Answer>, Judg
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|e| fail(format!("did not start: {e}")))?;
-    let input = serde_json::json!({ "new": new, "candidates": pairs }).to_string();
+    crate::term::progress(&format!("asking the judge about {} pair(s)…", pairs.len()));
+    let input = serde_json::json!({ "pairs": pairs }).to_string();
     // Written and read on their own threads, so a judge that answers before
     // it has read everything cannot deadlock against canon.
     let mut stdin = child.stdin.take();
@@ -86,17 +88,17 @@ pub fn ask(command: &str, new: &str, pairs: &[Pair]) -> Result<Vec<Answer>, Judg
         .collect())
 }
 
-/// What the judge said about `new`, for a person: each flag with the ways
-/// out, then what could not be judged. Empty when there is nothing to say.
-pub fn render(new: &ActId, report: &Report) -> String {
+/// What the judge said, for a person: each flag with the ways out, then what
+/// could not be judged. Empty when there is nothing to say.
+pub fn render(report: &Report) -> String {
     let mut out = String::new();
     for f in &report.flags {
-        let old = f.old.id();
+        let (new, old) = (f.new.id, f.old.id);
         out.push_str(&format!(
-            "{}\n    {new} {} (p {:.2})\n    amend it:    canon amend {old} \"<text>\" -m \"<why>\"\n    \
+            "{}\n    {new} {} it (p {:.2})\n    amend it:    canon amend {old} \"<text>\" -m \"<why>\"\n    \
              carry both:  canon accept {new} {old} -m \"<what this protects>\"\n    \
              not so:      canon dismiss {new} {old}\n",
-            crate::wrap::hang(&format!("  {old}  "), f.old.text()),
+            crate::wrap::hang(&format!("  {old}  "), f.old.text),
             f.relation.gloss(),
             f.p,
         ));
@@ -107,93 +109,91 @@ pub fn render(new: &ActId, report: &Report) -> String {
             "  {n} near pair(s) already ruled on, not asked again\n"
         ));
     }
-    for (old, why) in &report.unjudged {
-        out.push_str(&format!(
-            "  could not judge {new} against {}: {why}\n",
-            old.id()
-        ));
+    for (new, old, why) in &report.unjudged {
+        let (new, old) = (new.id, old.id);
+        out.push_str(&format!("  could not judge {new} against {old}: {why}\n"));
     }
     out
 }
 
+/// Judge every rule in `news` against its shortlist among `rules`, in one
+/// spawn of `command`, and say how far it got.
+pub fn sweep<'a>(
+    rules: &[Rule<'a>],
+    news: &[Rule<'a>],
+    skip: &[&str],
+    settled: impl Fn(&str, &str) -> bool,
+    command: &str,
+) -> Report<'a> {
+    let report = similar::relate(rules, news, skip, settled, |p| ask(command, p));
+    let (asked, flags) = (report.asked.len(), report.flags.len());
+    let unjudged = report.unjudged.len();
+    crate::term::done(&match asked {
+        0 => "checked: no near rule to ask the judge about".to_string(),
+        n => format!(
+            "judged {} of {n} near pair(s): {flags} flagged",
+            n - unjudged
+        ),
+    });
+    report
+}
+
+/// Whether two commitments of `canon` were already ruled on.
+fn settled_in(canon: &Canon) -> impl Fn(&str, &str) -> bool + '_ {
+    |a, b| canon.is_settled(&ActId::from_raw(a), &ActId::from_raw(b))
+}
+
 /// After `add` or `amend` wrote `id`: what canon already says about it, on
 /// stderr so stdout stays the write's. `skip` is the rule an amend replaces.
-pub fn after_write(dir: &Path, id: &ActId, skip: &[&ActId]) {
+pub fn after_write(dir: &Path, id: &ActId, skip: &[&str]) {
     let Some(command) = configured(dir) else {
         return eprintln!("{UNSET}");
     };
     let Ok(canon) = crate::store::read(dir).map(|l| l.derive_at(crate::store::now())) else {
         return;
     };
-    let Some(new) = canon.get(id) else { return };
-    let report = similar::relate(&canon, new, skip, |pairs| {
-        crate::term::progress(&format!(
-            "asking the judge about {} near rule(s)…",
-            pairs.len()
-        ));
-        ask(&command, new.text(), pairs)
-    });
-    let judged = report.asked.len() - report.unjudged.len();
-    crate::term::done(&match (report.asked.len(), report.flags.len()) {
-        (0, _) => "checked: no near rule to ask the judge about".to_string(),
-        (n, 0) => format!("checked against {n} near rule(s): {judged} judged, none flagged"),
-        (n, f) => {
-            format!("checked against {n} near rule(s): canon already says {f} thing(s) about this")
-        }
-    });
-    eprint!("{}", render(id, &report));
+    let rules = similar::rules(&canon);
+    let Some(new) = rules.iter().find(|r| r.id == id.as_str()) else {
+        return;
+    };
+    let report = sweep(&rules, &[*new], skip, settled_in(&canon), &command);
+    eprint!("{}", render(&report));
 }
 
-/// Judge every rule in `rules` against its shortlist, each pair once, asked
-/// of the later rule as at its `add`: the flags as `(new, flag)`, the rendered
-/// text, and whether any pair went unjudged.
-pub fn sweep<'a>(
-    canon: &'a Canon,
-    rules: &[&'a Commitment],
-    command: &str,
-) -> (Vec<(&'a ActId, similar::Flag<'a>)>, String, bool) {
-    let (mut flags, mut text, mut asked, mut unjudged) = (Vec::new(), String::new(), 0, false);
-    for (i, new) in rules.iter().enumerate() {
-        crate::term::progress(&format!("judging {}/{}…", i + 1, rules.len()));
-        let later: Vec<&ActId> = rules[i + 1..].iter().map(|c| c.id()).collect();
-        let report = similar::relate(canon, new, &later, |p| ask(command, new.text(), p));
-        asked += report.asked.len();
-        unjudged |= !report.unjudged.is_empty();
-        text.push_str(&render(new.id(), &report));
-        flags.extend(report.flags.into_iter().map(|f| (new.id(), f)));
-    }
-    crate::term::done(&format!(
-        "judged {} rule(s) over {asked} pair(s): {} flagged",
-        rules.len(),
-        flags.len()
-    ));
-    (flags, text, unjudged)
-}
-
-/// `canon conflicts`: every live rule against its shortlist. Exit 3 when any
-/// pair could not be judged, so a partial answer never reads as a whole one.
-pub fn conflicts(args: &[String]) -> i32 {
-    let (dir, _, canon) = or_fail!(crate::cmds::load());
-    let live: Vec<&Commitment> = canon.active().collect();
-    let json = crate::cmds::has(args, "--json");
-    let Some(command) = configured(&dir) else {
+/// Judge the live rules of `canon` among `ids` (all of them when `None`)
+/// against their shortlists, for `conflicts` and the end of `draft`. Exit 3
+/// when any pair could not be judged, so a partial answer never reads whole.
+pub fn check(dir: &Path, canon: &Canon, ids: Option<&[&ActId]>, json: bool) -> i32 {
+    let Some(command) = configured(dir) else {
         eprintln!("{UNSET}");
         return 3;
     };
-    let (flags, text, unjudged) = sweep(&canon, &live, &command);
+    let rules = similar::rules(canon);
+    let news: Vec<Rule> = rules
+        .iter()
+        .filter(|r| r.status == "live")
+        .filter(|r| ids.is_none_or(|ids| ids.iter().any(|i| i.as_str() == r.id)))
+        .copied()
+        .collect();
+    let report = sweep(&rules, &news, &[], settled_in(canon), &command);
     if json {
-        let rows: Vec<_> = flags
-            .iter()
-            .map(|(a, f)| serde_json::json!({ "a": a, "b": f.old.id(), "relation": f.relation, "p": f.p }))
+        let rows: Vec<_> = (report.flags.iter())
+            .map(|f| serde_json::json!({ "a": f.new.id, "b": f.old.id, "relation": f.relation, "p": f.p }))
             .collect();
         crate::cmds::print_json(&rows);
-        eprint!("{text}");
+        eprint!("{}", render(&report));
     } else {
-        print!("{text}");
+        print!("{}", render(&report));
     }
-    if unjudged {
-        3
-    } else {
+    if report.unjudged.is_empty() {
         0
+    } else {
+        3
     }
+}
+
+/// `canon conflicts`: every live rule against its shortlist.
+pub fn conflicts(args: &[String]) -> i32 {
+    let (dir, _, canon) = or_fail!(crate::cmds::load());
+    check(&dir, &canon, None, crate::cmds::has(args, "--json"))
 }

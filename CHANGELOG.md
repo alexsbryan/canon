@@ -7,6 +7,16 @@ renames that heading to the version, and its section becomes the release notes
 
 ## Unreleased
 
+### Before you upgrade
+
+- `--allow-remote` on `canon conflicts` is refused: the flag guarded the endpoint
+  `conflicts` no longer calls. Drop it from scripts.
+- A `draft` run file records `tension_pairs` (pairs the judge was asked) and
+  `tension_unjudged` (pairs it gave no answer for, or why it was not asked)
+  in place of `tension_passes`, `tension_passes_unread` and
+  `tension_schedule`. An older run file still reads; those fields are
+  ignored, and its recorded tensions are as they were.
+
 ### Added
 
 - A judge: `canon config set judge "<command>"` (or `CANON_JUDGE`) names a
@@ -39,12 +49,16 @@ renames that heading to the version, and its section becomes the release notes
 ### Changed
 
 - `canon conflicts` asks the judge instead of the endpoint: each live rule
-  against the rules nearest it, each pair once. It needs a judge set, and
-  exits 3 when there is none or any pair could not be judged. `--json` lists
-  each flag as `a`, `b`, `relation` and `p`. `--allow-remote` is still
-  accepted and does nothing here. The closing check after a `draft` review
-  asks the judge the same way; `draft --dry-run` still compares its
-  candidates through the endpoint, as before.
+  against the rules nearest it, each pair once, all in one run of the judge.
+  It needs a judge set, and exits 3 when there is none or any pair could not
+  be judged. `--json` lists each flag as `a`, `b`, `relation` and `p`. A flag
+  is shown at p 0.75 or above.
+- `canon draft --dry-run` asks the judge for its tensions too, each kept rule
+  against its nearest, in one run of the judge, and so does the check after
+  a `draft` review. With no judge set, a dry run says its tensions were not
+  checked. The batched model comparison is gone. The fixture runs'
+  tensions were re-recorded with a recorded judge (`fixtures/judge/draft/`).
+  Every other stage is as recorded.
 
 ## 0.7.0 — 2026-11-10
 

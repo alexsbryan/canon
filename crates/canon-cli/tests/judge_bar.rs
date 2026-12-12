@@ -77,7 +77,7 @@ fn each_replaced_rule_is_on_the_shortlist_and_comes_back_flagged() {
         ids.insert(text.to_string(), added(&dir, None, text).0);
     }
     let j = judge("table");
-    for pair in table["supersedes"].as_array().unwrap() {
+    for pair in table["pairs"].as_array().unwrap() {
         let old = &ids[pair["old"].as_str().unwrap()];
         let (new, out) = added(&dir, Some(&j), pair["new"].as_str().unwrap());
         assert_eq!(
@@ -138,10 +138,43 @@ fn a_crashing_judge_is_could_not_judge_and_the_rule_is_still_written() {
 }
 
 #[test]
+fn conflicts_runs_the_judge_once_for_every_pair() {
+    let dir = fresh("one-spawn");
+    let table = table();
+    for rule in table["rules"].as_array().unwrap() {
+        added(&dir, None, rule.as_str().unwrap());
+    }
+    for pair in table["pairs"].as_array().unwrap() {
+        added(&dir, None, pair["new"].as_str().unwrap());
+    }
+    let log = dir.join("judge.log");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_canon"));
+    cmd.args(["conflicts", "--json"])
+        .env("CANON_DIR", &dir)
+        .env("CANON_JUDGE", judge("table"))
+        .env("FAKE_JUDGE_LOG", &log);
+    let out = cmd.output().unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let runs = std::fs::read_to_string(&log).unwrap();
+    assert_eq!(
+        runs.lines().count(),
+        1,
+        "one run of the judge per check: {runs}"
+    );
+    let rows: Vec<Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(rows.len() >= 4, "every supersede comes back: {rows:?}");
+}
+
+#[test]
 fn conflicts_judges_each_live_pair_once() {
     let dir = fresh("conflicts");
     let table = table();
-    let pair = &table["supersedes"][0];
+    let pair = &table["pairs"][0];
     let (old, _) = added(&dir, None, pair["old"].as_str().unwrap());
     let (new, _) = added(&dir, None, pair["new"].as_str().unwrap());
     added(&dir, None, table["rules"][5].as_str().unwrap());
@@ -160,4 +193,44 @@ fn conflicts_judges_each_live_pair_once() {
     let mut want = [old.as_str(), new.as_str()];
     want.sort();
     assert_eq!(pair, want, "{out}");
+}
+
+#[test]
+fn the_demo_tape_replays_to_the_tensions_its_recorded_judge_gave() {
+    // The fixture run's tensions were re-recorded with this judge and table
+    // (draft::tests::rerecord_judged_runs); a replay through the shipped path
+    // must reach the same pairs, or the recording is not of this code.
+    let dir = fresh("replay-tape");
+    let root = canon_contract::root().join("fixtures");
+    let tape = root.join("maple-house/runs/demo-tape/run.json");
+    let table = root.join("judge/draft/maple-house-demo-tape.json");
+    let j = format!(
+        "python3 {} {}",
+        fixture().join("fake-judge").display(),
+        table.display()
+    );
+    let args = ["draft", "--replay", tape.to_str().unwrap(), "--json"];
+    let (code, out) = canon(&dir, Some(&j), &args);
+    assert_eq!(code, 0, "{out}");
+    let pairs = |v: &Value| {
+        let rows = v["tensions"].as_array().unwrap().iter();
+        rows.map(|t| (t["a"].as_u64(), t["b"].as_u64()))
+            .collect::<Vec<_>>()
+    };
+    let start = out.find("{\n").unwrap();
+    let got: Value = serde_json::Deserializer::from_str(&out[start..])
+        .into_iter()
+        .next()
+        .unwrap()
+        .unwrap();
+    let recorded: Value = serde_json::from_str(&std::fs::read_to_string(&tape).unwrap()).unwrap();
+    assert!(!pairs(&recorded).is_empty());
+    assert_eq!(pairs(&got), pairs(&recorded));
+
+    let (_, out) = canon(&dir, None, &["draft", "--replay", tape.to_str().unwrap()]);
+    assert!(out.contains("0 tension(s) proposed"), "{out}");
+    assert!(
+        out.contains("tensions not checked: no judge configured"),
+        "{out}"
+    );
 }

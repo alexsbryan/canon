@@ -19,13 +19,10 @@
 # the same document is the noise floor every published number has to clear
 # (§18.5). The scorer refuses fewer than three.
 #
-# COST. At or below BATCH (24 commitments) one pass holds every pair and the
-# comparison stage is a single call. Above it the stage runs a covering design
-# from `schedule()`: every pair weighed LOOKS (2) times in different company,
-# quadratic in the commitment count. On a 289-commitment canon that is 488
-# passes, against 650 for the two-arrangement union it replaces. The run
-# prints its own pass count before it starts — budget from that line, not
-# from this comment.
+# TENSIONS COME FROM THE JUDGE. Set CANON_JUDGE (contrib/judge-decision); a
+# run without one records its tensions as not checked. The judge is asked
+# about each kept rule against its 5 nearest, in one run: linear in the rule
+# count, and the run prints how many pairs it asked.
 set -eu
 
 # --runs-only produces artifacts and stops. Used when the bar runs in the
@@ -49,8 +46,8 @@ PROFILE=${CANON_BAR_PROFILE:-house}
 ENDPOINT=${CANON_ENDPOINT:-http://localhost:9741/v1}
 MODEL=${CANON_MODEL:-primary}
 # CANON_BAR_EMBED is gone along with the `embed_model` config key. Similarity
-# ordering was measured on 2026-08-24 and lost, and the reasoning is recorded
-# where the schedule is built (tensions.rs, `schedule`) rather than here.
+# ordering was measured on 2026-08-24 and lost; the reasoning is in the doc of
+# `schedule` in crates/canon-cli/src/tensions.rs as of commit 7c97f1b.
 
 if [ "$RUNS_ONLY" -eq 0 ]; then
   cargo build --manifest-path "$ROOT/Cargo.toml" 2>&1 | grep -E '^error' && exit 1

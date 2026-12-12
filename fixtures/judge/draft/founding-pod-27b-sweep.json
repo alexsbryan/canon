@@ -1,0 +1,1421 @@
+{
+  "about": "The tensions the batched model comparison proposed in fixtures/founding/runs/pod-27b/sweep/run-1788143950.json, as text pairs, before its tension stage was re-recorded with this table.",
+  "p": 0.9,
+  "pairs": [
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each State has a power reserved to recall its delegates at any time within the year and send others in their stead for the remainder of the year.",
+      "old": "No person shall be capable of being a delegate for more than three years in any term of six years.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall be represented in Congress by less than two nor more than seven members.",
+      "old": "In determining questions in the United States in Congress assembled, each State shall have one vote.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Taxes for paying that proportion shall be laid and levied by the authority and direction of the legislatures of the several States within the time agreed upon by Congress.",
+      "old": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to regulate trade and manage all affairs with Indians not members of any State, provided that the legislative right of any State within its own limits is not infringed or violated.",
+      "old": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Articles of Confederation shall be inviolably observed by every State and the Union shall be perpetual; no alteration may be made unless agreed to in a Congress of the United States and confirmed by the legislatures of every State.",
+      "old": "The Constitution for the United States of America is ordained and established to form a more perfect Union, establish Justice, insure domestic Tranquility, provide for the common defence, promote the general Welfare, and secure the Blessings of Liberty.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The importation of persons shall not be prohibited by Congress prior to the year one thousand eight hundred and eight, but a tax or duty may be imposed on such importation, not exceeding ten dollars for each person.",
+      "old": "No bill of attainder or ex post facto law shall be passed.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "If the House of Representatives does not choose a President before the fourth day of March next following when the right of choice devolves upon them, the Vice-President shall act as President.",
+      "old": "When the right to vote is denied or abridged for male inhabitants twenty-one years of age and citizens of the United States, except for participation in rebellion or other crime, the basis of representation in that State shall be reduced in proportion to the number of such excluded citizens relative to all male citizens twenty-one years of age in the State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each State has a power reserved to recall its delegates at any time within the year and send others in their stead for the remainder of the year.",
+      "old": "The Senate of the United States is composed of two Senators from each State, chosen by the Legislature thereof for six years, and each Senator has one vote.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall be represented in Congress by less than two nor more than seven members.",
+      "old": "The Senate of the United States is composed of two Senators from each State, chosen by the Legislature thereof for six years, and each Senator has one vote.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled shall never engage in a war, grant letters of marque or reprisal in time of peace, enter into treaties or alliances, coin money, regulate the value thereof, ascertain sums and expenses for defense and welfare, emit bills, borrow money on the credit of the United States, appropriate money, agree upon the number of vessels of war to be built or purchased or land or sea forces to be raised, or appoint a commander in chief of the army or navy unless nine States assent.",
+      "old": "A question on any point other than adjourning from day to day shall not be determined unless by the votes of the majority of the United States in Congress assembled.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "It is the Right of the People to alter or abolish any Form of Government that becomes destructive of these ends and institute new Government.",
+      "old": "Prudence dictates that Governments long established should not be changed for light and transient causes.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each State has a power reserved to recall its delegates at any time within the year and send others in their stead for the remainder of the year.",
+      "old": "No State shall be represented in Congress by less than two nor more than seven members.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When a long train of abuses evinces a design to reduce people under absolute Despotism, it is their right and duty to throw off such Government and provide new Guards for future security.",
+      "old": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Electors meet in their respective states to vote by ballot for two persons (at least one from a different state), then sign, certify, and transmit a sealed list of votes to the President of the Senate.",
+      "old": "Electors shall transmit their sealed lists to the seat of the government of the United States, directed to the President of the Senate.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The President of the Senate opens all certificates and counts the votes in the presence of both houses of Congress.",
+      "old": "The President of the Senate shall open all certificates in the presence of the Senate and House of Representatives.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "The United States in Congress assembled has the sole and exclusive power to fix the standards of weights and measures throughout the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Times, Places and Manner of holding Elections for Senators and Representatives shall be prescribed in each State by the Legislature thereof.",
+      "old": "Congress may at any time by Law make or alter regulations regarding elections except as to the Places of chusing Senators.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall enter into any Treaty, Alliance, or Confederation.",
+      "old": "The States bind themselves to assist each other against all force offered to or attacks made upon them on account of religion, sovereignty, trade, or any other pretense whatever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Free inhabitants of each State are entitled to all privileges and immunities of free citizens in the several States.",
+      "old": "Paupers, vagabonds, and fugitives from justice are not entitled to the privileges and immunities of free citizens in other States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall be represented in Congress by less than two nor more than seven members.",
+      "old": "The Senate of the United States is composed of two Senators from each State, elected by the people thereof for six years, and each Senator has one vote.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Restrictions on trade and commerce shall not prevent the removal of property imported into any State to any other State where the owner is an inhabitant.",
+      "old": "No imposition, duty, or restriction shall be laid by any State on the property of the United States or either of them.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "After one year from the ratification of this article, the manufacture, sale, or transportation of intoxicating liquors within, the importation thereof into, or the exportation thereof from the United States and all territory subject to its jurisdiction for beverage purposes is prohibited.",
+      "old": "The net Produce of all Duties and Imposts laid by any State on Imports or Exports shall be for the Use of the Treasury of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All men are created equal and endowed by their Creator with certain unalienable Rights, including Life, Liberty, and the pursuit of Happiness.",
+      "old": "After one year from the ratification of this article, the manufacture, sale, or transportation of intoxicating liquors within, the importation thereof into, or the exportation thereof from the United States and all territory subject to its jurisdiction for beverage purposes is prohibited.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "old": "No preference shall be given by any regulation of commerce or revenue to the ports of one state over those of another, and vessels bound to or from one state shall not be obliged to enter, clear, or pay duties in another.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The importation of persons shall not be prohibited by Congress prior to the year one thousand eight hundred and eight, but a tax or duty may be imposed on such importation, not exceeding ten dollars for each person.",
+      "old": "The right of citizens of the United States to vote shall not be denied or abridged by the United States or by any State on account of sex.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall lay imposts or duties that interfere with stipulations in treaties entered into by the United States in Congress assembled with any King, Prince, or State pursuant to treaties proposed to France and Spain.",
+      "old": "In time of peace, no State may keep up a vessel of war except such number as is deemed necessary by the United States in Congress assembled for its defense or trade.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Vice President is the person with the next highest number of electoral votes after the President; if there is a tie among remaining candidates, the Senate chooses the Vice President by ballot.",
+      "old": "The person having the greatest number of votes for Vice-President shall be the Vice-President if such number is a majority of the whole number of Electors appointed.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person may serve as president for more than one year in any term of three years.",
+      "old": "The President holds office for four years and is elected by electors appointed by each state legislature, with no Senator, Representative, or federal officer eligible to serve as an elector.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All men are created equal and endowed by their Creator with certain unalienable Rights, including Life, Liberty, and the pursuit of Happiness.",
+      "old": "No person shall be elected to the office of President more than twice.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Number of Representatives shall not exceed one for every thirty Thousand, but each State shall have at Least one Representative.",
+      "old": "The number of electors appointed by the District is equal to the whole number of Senators and Representatives it would be entitled to if it were a State, but no more than the least populous State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All men are created equal and endowed by their Creator with certain unalienable Rights, including Life, Liberty, and the pursuit of Happiness.",
+      "old": "Representatives and direct Taxes shall be apportioned among the several States according to their respective Numbers, determined by adding to the whole Number of free Persons, including those bound to Service for a Term of Years, and excluding Indians not taxed, three fifths of all other Persons.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Neither slavery nor involuntary servitude shall exist within the United States or any place subject to their jurisdiction, except as a punishment for crime whereof the party has been duly convicted.",
+      "old": "The Congress shall have power to enforce the provisions of this article by appropriate legislation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Representatives and direct Taxes shall be apportioned among the several States according to their respective Numbers, determined by adding to the whole Number of free Persons, including those bound to Service for a Term of Years, and excluding Indians not taxed, three fifths of all other Persons.",
+      "old": "Neither slavery nor involuntary servitude shall exist within the United States or any place subject to their jurisdiction, except as a punishment for crime whereof the party has been duly convicted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled shall never engage in a war, grant letters of marque or reprisal in time of peace, enter into treaties or alliances, coin money, regulate the value thereof, ascertain sums and expenses for defense and welfare, emit bills, borrow money on the credit of the United States, appropriate money, agree upon the number of vessels of war to be built or purchased or land or sea forces to be raised, or appoint a commander in chief of the army or navy unless nine States assent.",
+      "old": "The Congress shall declare war, grant letters of marque and reprisal, and make rules concerning captures on land and water.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Congress shall raise and support armies, but no appropriation of money to that use shall be for a longer term than two years.",
+      "old": "State legislatures must appoint regimental officers, raise men, and cloath, arm, and equip them at the expense of the United States so they march to the appointed place within the agreed time.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "old": "No State shall make or enforce any law that abridges the privileges or immunities of U.S. citizens, deprives any person of life, liberty, or property without due process of law, or denies any person within its jurisdiction equal protection under the laws.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All men are created equal and endowed by their Creator with certain unalienable Rights, including Life, Liberty, and the pursuit of Happiness.",
+      "old": "The right of citizens of the United States who are eighteen years of age or older to vote shall not be denied or abridged by the United States or any State on account of age.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In determining questions in the United States in Congress assembled, each State shall have one vote.",
+      "old": "Every State shall abide by the determination of the United States in Congress assembled on all questions submitted to them by this confederation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "It is the Right of the People to alter or abolish any Form of Government that becomes destructive of these ends and institute new Government.",
+      "old": "The Articles of Confederation shall be inviolably observed by every State and the Union shall be perpetual; no alteration may be made unless agreed to in a Congress of the United States and confirmed by the legislatures of every State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to fix the standards of weights and measures throughout the United States.",
+      "old": "The United States in Congress assembled has the sole and exclusive power to regulate trade and manage all affairs with Indians not members of any State, provided that the legislative right of any State within its own limits is not infringed or violated.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "old": "The House of Representatives shall be composed of Members chosen every second Year by the People of the several States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to appoint all officers of the naval forces and commission all officers whatever in the service of the United States.",
+      "old": "The United States in Congress assembled has the sole and exclusive power to make rules for the government and regulation of the land and naval forces and direct their operations.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In time of peace, no State may keep up a vessel of war except such number as is deemed necessary by the United States in Congress assembled for its defense or trade.",
+      "old": "Every State shall provide and constantly have ready for use in public stores a due number of filed pieces and tents, along with a proper quantity of arms, ammunition, and camp equipage.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In time of peace, no State may keep up any body of forces except such number as is deemed requisite by the United States in Congress assembled to garrison forts necessary for its defense.",
+      "old": "Every State shall always maintain a well-regulated and disciplined militia that is sufficiently armed and accoutered.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled shall build and equip a navy.",
+      "old": "The Congress shall provide and maintain a navy.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Prudence dictates that Governments long established should not be changed for light and transient causes.",
+      "old": "When a long train of abuses evinces a design to reduce people under absolute Despotism, it is their right and duty to throw off such Government and provide new Guards for future security.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "old": "No State shall engage in any war without the consent of the United States in Congress assembled unless such State be actually invaded by enemies or shall have received certain advice of a resolution being formed by some nation of Indians to invade such State and the danger is so imminent as not to admit of a delay till the United States in Congress assembled can be consulted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall send or receive an embassy to or from any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "old": "The President nominates and appoints Ambassadors, other public Ministers and Consuls, Judges of the supreme Court, and all other Officers of the United States whose appointments are not otherwise provided for, with the advice and consent of the Senate.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive right to determine on peace and war.",
+      "old": "The United States have full power to levy war, conclude peace, contract alliances, establish commerce, and do all other acts which independent states may of right do.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "old": "Citizens of each State are entitled to all Privileges and Immunities of Citizens in the several States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "If any Bill is not returned by the President within ten Days (Sundays excepted) after presentation, it becomes a Law unless Congress adjourns to prevent its return.",
+      "old": "No person shall be deprived of life, liberty, or property without due process of law.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "old": "No State shall enter into any Agreement or Compact with another State or with a foreign Power without the Consent of Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Committee of the States, or any nine of them, is authorized to execute powers of Congress during recess if vested by the consent of nine states.",
+      "old": "No power requiring the voice of nine states in Congress assembled may be delegated to the Committee of the States for exercise during recess.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "old": "No State shall emit Bills of Credit.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "People of one State shall enjoy all privileges of trade and commerce in another State subject to the same duties, impositions, and restrictions as the inhabitants thereof.",
+      "old": "No imposition, duty, or restriction shall be laid by any State on the property of the United States or either of them.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person shall be capable of being a delegate for more than three years in any term of six years.",
+      "old": "All legislative powers granted are vested in a Congress of the United States consisting of a Senate and House of Representatives.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Full faith and credit shall be given in each State to the records, acts, and judicial proceedings of the courts and magistrates of every other State.",
+      "old": "Paupers, vagabonds, and fugitives from justice are not entitled to the privileges and immunities of free citizens in other States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person shall be capable of being a delegate for more than three years in any term of six years.",
+      "old": "The terms of Senators and Representatives end at noon on the 3d day of January.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to regulate the alloy and value of coin struck by their own authority or that of the respective States.",
+      "old": "The Congress shall coin money, regulate its value and that of foreign coin, and fix the standard of weights and measures.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States have full power to levy war, conclude peace, contract alliances, establish commerce, and do all other acts which independent states may of right do.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by conventions in the several States within seven years from the date of submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "The Congress shall have the power to regulate commerce with foreign nations, among the several states, and with Indian tribes.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "The net Produce of all Duties and Imposts laid by any State on Imports or Exports shall be for the Use of the Treasury of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Representatives and direct Taxes shall be apportioned among the several States according to their respective Numbers, determined by adding to the whole Number of free Persons, including those bound to Service for a Term of Years, and excluding Indians not taxed, three fifths of all other Persons.",
+      "old": "Representatives shall be apportioned among the several States according to their respective numbers, counting the whole number of persons in each State, excluding Indians not taxed.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall engage in any war without the consent of the United States in Congress assembled unless such State be actually invaded by enemies or shall have received certain advice of a resolution being formed by some nation of Indians to invade such State and the danger is so imminent as not to admit of a delay till the United States in Congress assembled can be consulted.",
+      "old": "The States bind themselves to assist each other against all force offered to or attacks made upon them on account of religion, sovereignty, trade, or any other pretense whatever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Citizens of each State are entitled to all Privileges and Immunities of Citizens in the several States.",
+      "old": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When a long train of abuses evinces a design to reduce people under absolute Despotism, it is their right and duty to throw off such Government and provide new Guards for future security.",
+      "old": "The Articles of Confederation shall be inviolably observed by every State and the Union shall be perpetual; no alteration may be made unless agreed to in a Congress of the United States and confirmed by the legislatures of every State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "old": "The Constitution for the United States of America is ordained and established to form a more perfect Union, establish Justice, insure domestic Tranquility, provide for the common defence, promote the general Welfare, and secure the Blessings of Liberty.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United Colonies are Free and Independent States.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All charges of war and other expenses for the common defense or general welfare allowed by Congress shall be defrayed from a common treasury supplied by states in proportion to the value of all land within each state.",
+      "old": "No other colony shall be admitted into the same unless such admission is agreed to by nine States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Articles of Confederation shall be inviolably observed by every State and the Union shall be perpetual; no alteration may be made unless agreed to in a Congress of the United States and confirmed by the legislatures of every State.",
+      "old": "On the Application of the Legislatures of two thirds of the several States, the Congress shall call a Convention for proposing Amendments.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All charges of war and other expenses for the common defense or general welfare allowed by Congress shall be defrayed from a common treasury supplied by states in proportion to the value of all land within each state.",
+      "old": "The Congress shall have the power to borrow money on the credit of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to appoint all officers of the naval forces and commission all officers whatever in the service of the United States.",
+      "old": "The Congress shall make rules for the government and regulation of the land and naval forces.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to make rules for the government and regulation of the land and naval forces and direct their operations.",
+      "old": "The Congress shall make rules for the government and regulation of the land and naval forces.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall grant commissions to any ships or vessels of war nor letters of marque or reprisal except it be after a declaration of war by the United States in Congress assembled and then only against the Kingdom or State and the subjects thereof against which war has been so declared and under such regulations as shall be established by the United States in Congress assembled unless such State be infested by pirates in which case vessels of war may be fitted out for that occasion and kept so long as the danger shall continue or until the United States in Congress assembled shall determine otherwise.",
+      "old": "The Congress shall declare war, grant letters of marque and reprisal, and make rules concerning captures on land and water.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "old": "The House of Representatives shall chuse their Speaker and other Officers; and shall have the sole Power of Impeachment.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In determining questions in the United States in Congress assembled, each State shall have one vote.",
+      "old": "The Senate of the United States is composed of two Senators from each State, chosen by the Legislature thereof for six years, and each Senator has one vote.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When the right to vote is denied or abridged for male inhabitants twenty-one years of age and citizens of the United States, except for participation in rebellion or other crime, the basis of representation in that State shall be reduced in proportion to the number of such excluded citizens relative to all male citizens twenty-one years of age in the State.",
+      "old": "The United States shall guarantee to every State in this Union a Republican Form of Government.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When a long train of abuses evinces a design to reduce people under absolute Despotism, it is their right and duty to throw off such Government and provide new Guards for future security.",
+      "old": "Every State shall abide by the determination of the United States in Congress assembled on all questions submitted to them by this confederation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Free inhabitants of each State are entitled to all privileges and immunities of free citizens in the several States.",
+      "old": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "old": "The Constitution for the United States of America is ordained and established to form a more perfect Union, establish Justice, insure domestic Tranquility, provide for the common defence, promote the general Welfare, and secure the Blessings of Liberty.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Articles of Confederation shall be inviolably observed by every State and the Union shall be perpetual; no alteration may be made unless agreed to in a Congress of the United States and confirmed by the legislatures of every State.",
+      "old": "This Constitution, federal laws made in pursuance thereof, and treaties made or to be made under U.S. authority constitute the supreme law of the land, binding state judges notwithstanding any contrary state constitution or law.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In determining questions in the United States in Congress assembled, each State shall have one vote.",
+      "old": "All legislative powers granted are vested in a Congress of the United States consisting of a Senate and House of Representatives.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive right to send and receive ambassadors.",
+      "old": "The supreme Court has original Jurisdiction in all Cases affecting Ambassadors, other public Ministers and Consuls, and those in which a State shall be Party.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive right to send and receive ambassadors.",
+      "old": "The President nominates and appoints Ambassadors, other public Ministers and Consuls, Judges of the supreme Court, and all other Officers of the United States whose appointments are not otherwise provided for, with the advice and consent of the Senate.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "A majority of the whole number of Senators is necessary for the Senate to make a choice of Vice-President.",
+      "old": "When there is a vacancy in the office of the Vice President, the President shall nominate a Vice President who takes office upon confirmation by a majority vote of both Houses of Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Electors in each State shall have the Qualifications requisite for Electors of the most numerous Branch of the State Legislature.",
+      "old": "Electors in each State must have the qualifications requisite for electors of the most numerous branch of the State legislatures.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "old": "The States enter into a firm league of friendship for their common defense, the security of their liberties, and their mutual and general welfare.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "old": "The States bind themselves to assist each other against all force offered to or attacks made upon them on account of religion, sovereignty, trade, or any other pretense whatever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "old": "No State shall lay any Imposts or Duties on Imports or Exports without the Consent of the Congress, except what may be absolutely necessary for executing its inspection Laws.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Prudence dictates that Governments long established should not be changed for light and transient causes.",
+      "old": "The United Colonies are Free and Independent States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall lay imposts or duties that interfere with stipulations in treaties entered into by the United States in Congress assembled with any King, Prince, or State pursuant to treaties proposed to France and Spain.",
+      "old": "No State shall engage in any war without the consent of the United States in Congress assembled unless such State be actually invaded by enemies or shall have received certain advice of a resolution being formed by some nation of Indians to invade such State and the danger is so imminent as not to admit of a delay till the United States in Congress assembled can be consulted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When vacancies happen in a State's Senate representation, the executive authority of that State issues writs of election to fill them, unless the legislature empowers the executive to make temporary appointments until the people fill the vacancies by election as directed.",
+      "old": "The Times, Places and Manner of holding Elections for Senators and Representatives shall be prescribed in each State by the Legislature thereof.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "It is the Right of the People to alter or abolish any Form of Government that becomes destructive of these ends and institute new Government.",
+      "old": "No State shall engage in any war without the consent of the United States in Congress assembled unless such State be actually invaded by enemies or shall have received certain advice of a resolution being formed by some nation of Indians to invade such State and the danger is so imminent as not to admit of a delay till the United States in Congress assembled can be consulted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall keep Troops or Ships of War in time of Peace without the Consent of Congress.",
+      "old": "No State shall engage in any war without the consent of the United States in Congress assembled unless such State be actually invaded by enemies or shall have received certain advice of a resolution being formed by some nation of Indians to invade such State and the danger is so imminent as not to admit of a delay till the United States in Congress assembled can be consulted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "It is the Right of the People to alter or abolish any Form of Government that becomes destructive of these ends and institute new Government.",
+      "old": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Paupers, vagabonds, and fugitives from justice are not entitled to the privileges and immunities of free citizens in other States.",
+      "old": "In all criminal prosecutions, the accused shall have the right to be informed of the nature and cause of the accusation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United Colonies are Free and Independent States.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Senate of the United States is composed of two Senators from each State, elected by the people thereof for six years, and each Senator has one vote.",
+      "old": "When vacancies happen in the Representation from any State, the Executive Authority thereof shall issue Writs of Election to fill such Vacancies.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall lay imposts or duties that interfere with stipulations in treaties entered into by the United States in Congress assembled with any King, Prince, or State pursuant to treaties proposed to France and Spain.",
+      "old": "No State shall lay any Imposts or Duties on Imports or Exports without the Consent of the Congress, except what may be absolutely necessary for executing its inspection Laws.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall send or receive an embassy to or from any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "old": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All political connection between the colonies and Great Britain is totally dissolved.",
+      "old": "No State shall lay imposts or duties that interfere with stipulations in treaties entered into by the United States in Congress assembled with any King, Prince, or State pursuant to treaties proposed to France and Spain.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled shall never engage in a war, grant letters of marque or reprisal in time of peace, enter into treaties or alliances, coin money, regulate the value thereof, ascertain sums and expenses for defense and welfare, emit bills, borrow money on the credit of the United States, appropriate money, agree upon the number of vessels of war to be built or purchased or land or sea forces to be raised, or appoint a commander in chief of the army or navy unless nine States assent.",
+      "old": "The Congress shall provide and maintain a navy.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All debts contracted and engagements entered into before the adoption of this Constitution are valid against the United States under this Constitution as they were under the Confederation.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by conventions in the several States within seven years from the date of submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Paupers, vagabonds, and fugitives from justice are not entitled to the privileges and immunities of free citizens in other States.",
+      "old": "No State shall make or enforce any law that abridges the privileges or immunities of U.S. citizens, deprives any person of life, liberty, or property without due process of law, or denies any person within its jurisdiction equal protection under the laws.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The actual Enumeration shall be made within three Years after the first Meeting of the Congress of the United States, and within every subsequent Term of ten Years.",
+      "old": "The Number of Representatives shall not exceed one for every thirty Thousand, but each State shall have at Least one Representative.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "No State shall enter into any Agreement or Compact with another State or with a foreign Power without the Consent of Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Neither slavery nor involuntary servitude shall exist within the United States or any place subject to their jurisdiction, except as a punishment for crime whereof the party has been duly convicted.",
+      "old": "At least one of the persons voted for as President or Vice-President shall not be an inhabitant of the same state with the elector voting for them.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "old": "When the right to vote is denied or abridged for male inhabitants twenty-one years of age and citizens of the United States, except for participation in rebellion or other crime, the basis of representation in that State shall be reduced in proportion to the number of such excluded citizens relative to all male citizens twenty-one years of age in the State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No imposition, duty, or restriction shall be laid by any State on the property of the United States or either of them.",
+      "old": "The net Produce of all Duties and Imposts laid by any State on Imports or Exports shall be for the Use of the Treasury of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person may serve as president for more than one year in any term of three years.",
+      "old": "The terms of the President and Vice President end at noon on the 20th day of January.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "This Constitution, federal laws made in pursuance thereof, and treaties made or to be made under U.S. authority constitute the supreme law of the land, binding state judges notwithstanding any contrary state constitution or law.",
+      "old": "No person who has previously taken an oath to support the Constitution of the United States as a member of Congress, officer of the United States, member of any State legislature, or executive or judicial officer of any State may serve as a Senator or Representative in Congress, elector of President and Vice-President, or hold any civil or military office under the United States or any State if they have engaged in insurrection or rebellion against the same, or given aid or comfort to its enemies.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The President has power to grant reprieves and pardons for offences against the United States, except in cases of impeachment.",
+      "old": "No person who has previously taken an oath to support the Constitution of the United States as a member of Congress, officer of the United States, member of any State legislature, or executive or judicial officer of any State may serve as a Senator or Representative in Congress, elector of President and Vice-President, or hold any civil or military office under the United States or any State if they have engaged in insurrection or rebellion against the same, or given aid or comfort to its enemies.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All political connection between the colonies and Great Britain is totally dissolved.",
+      "old": "The United States have full power to levy war, conclude peace, contract alliances, establish commerce, and do all other acts which independent states may of right do.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled shall ascertain necessary sums of money to be raised and appropriate them for public expenses.",
+      "old": "The United States in Congress assembled shall borrow money or emit bills on the credit of the United States and transmit an account of such sums to the respective States every half-year.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "No State shall engage in any war without the consent of the United States in Congress assembled unless such State be actually invaded by enemies or shall have received certain advice of a resolution being formed by some nation of Indians to invade such State and the danger is so imminent as not to admit of a delay till the United States in Congress assembled can be consulted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall be deprived of its equal Suffrage in the Senate without its Consent.",
+      "old": "All persons born or naturalized in the United States and subject to its jurisdiction are citizens of the United States and of their state of residence.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person may serve as president for more than one year in any term of three years.",
+      "old": "The President resumes the powers and duties of his office upon transmitting a written declaration that no inability exists unless the Vice President and a majority of either the principal officers of the executive department or such other body as Congress may by law provide transmit within four days to the President pro tempore of the Senate and the Speaker of the House of Representatives their written declaration that the President is unable to discharge the powers and duties of his office.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "It is the Right of the People to alter or abolish any Form of Government that becomes destructive of these ends and institute new Government.",
+      "old": "No person who has previously taken an oath to support the Constitution of the United States as a member of Congress, officer of the United States, member of any State legislature, or executive or judicial officer of any State may serve as a Senator or Representative in Congress, elector of President and Vice-President, or hold any civil or military office under the United States or any State if they have engaged in insurrection or rebellion against the same, or given aid or comfort to its enemies.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "old": "The right of citizens of the United States who are eighteen years of age or older to vote shall not be denied or abridged by the United States or any State on account of age.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All charges of war and other expenses for the common defense or general welfare allowed by Congress shall be defrayed from a common treasury supplied by states in proportion to the value of all land within each state.",
+      "old": "The Congress shall have power to lay and collect taxes on incomes, from whatever source derived, without apportionment among the several States, and without regard to any census or enumeration.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States have full power to levy war, conclude peace, contract alliances, establish commerce, and do all other acts which independent states may of right do.",
+      "old": "The people of each State shall have free ingress and regress to and from any other State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Every State shall provide and constantly have ready for use in public stores a due number of filed pieces and tents, along with a proper quantity of arms, ammunition, and camp equipage.",
+      "old": "Powers not delegated to the United States by the Constitution and not prohibited to the States are reserved to the States or to the people.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall grant commissions to any ships or vessels of war nor letters of marque or reprisal except it be after a declaration of war by the United States in Congress assembled and then only against the Kingdom or State and the subjects thereof against which war has been so declared and under such regulations as shall be established by the United States in Congress assembled unless such State be infested by pirates in which case vessels of war may be fitted out for that occasion and kept so long as the danger shall continue or until the United States in Congress assembled shall determine otherwise.",
+      "old": "The United States in Congress assembled shall never engage in a war, grant letters of marque or reprisal in time of peace, enter into treaties or alliances, coin money, regulate the value thereof, ascertain sums and expenses for defense and welfare, emit bills, borrow money on the credit of the United States, appropriate money, agree upon the number of vessels of war to be built or purchased or land or sea forces to be raised, or appoint a commander in chief of the army or navy unless nine States assent.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall keep Troops or Ships of War in time of Peace without the Consent of Congress.",
+      "old": "No State shall enter into any Agreement or Compact with another State or with a foreign Power without the Consent of Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The colonists must acquiesce in the necessity denouncing separation and hold their British brethren as enemies in war and friends in peace.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by conventions in the several States within seven years from the date of submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "old": "All persons born or naturalized in the United States and subject to its jurisdiction are citizens of the United States and of their state of residence.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "old": "Neither slavery nor involuntary servitude shall exist within the United States or any place subject to their jurisdiction, except as a punishment for crime whereof the party has been duly convicted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "old": "The right of citizens of the United States to vote shall not be denied or abridged by the United States or by any State on account of race, color, or previous condition of servitude.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Congress shall publish its journal monthly except for parts relating to treaties, alliances or military operations that in their judgement require secrecy.",
+      "old": "Congress shall decide the issue regarding presidential inability, assembling within forty-eight hours for that purpose if not in session.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The President has power to grant reprieves and pardons for offences against the United States, except in cases of impeachment.",
+      "old": "The House of Representatives shall chuse their Speaker and other Officers; and shall have the sole Power of Impeachment.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When a long train of abuses evinces a design to reduce people under absolute Despotism, it is their right and duty to throw off such Government and provide new Guards for future security.",
+      "old": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person shall be elected to the office of President more than twice.",
+      "old": "Immediately after assembly following the first election, Senators are divided as equally as possible into three classes; seats in the first class vacate at the expiration of the second year, the second class at the fourth year, and the third class at the sixth year so that one-third may be chosen every second year.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The President has power to fill vacancies that happen during the Recess of the Senate by granting commissions which expire at the end of their next session.",
+      "old": "The President shall commission all the officers of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "old": "Immediately after assembly following the first election, Senators are divided as equally as possible into three classes; seats in the first class vacate at the expiration of the second year, the second class at the fourth year, and the third class at the sixth year so that one-third may be chosen every second year.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "Congress makes all laws necessary and proper for executing its enumerated powers and other powers vested in the U.S. Government or any department or officer thereof.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No two or more States shall enter into any treaty, confederation, or alliance without the consent of the United States in Congress assembled specifying accurately the purposes and duration thereof.",
+      "old": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Articles of Confederation shall be inviolably observed by every State and the Union shall be perpetual; no alteration may be made unless agreed to in a Congress of the United States and confirmed by the legislatures of every State.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "A majority of all the states is necessary for the House of Representatives to make a choice of President.",
+      "old": "When the right to vote is denied or abridged for male inhabitants twenty-one years of age and citizens of the United States, except for participation in rebellion or other crime, the basis of representation in that State shall be reduced in proportion to the number of such excluded citizens relative to all male citizens twenty-one years of age in the State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "After one year from the ratification of this article, the manufacture, sale, or transportation of intoxicating liquors within, the importation thereof into, or the exportation thereof from the United States and all territory subject to its jurisdiction for beverage purposes is prohibited.",
+      "old": "The Congress and the several States have concurrent power to enforce this article by appropriate legislation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Congress and the several States have concurrent power to enforce this article by appropriate legislation.",
+      "old": "Congress has power to enforce this article by appropriate legislation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "The United States in Congress assembled shall agree upon the number of land forces and make binding requisitions from each State for its quota in proportion to white inhabitants.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Full faith and credit shall be given in each State to the records, acts, and judicial proceedings of the courts and magistrates of every other State.",
+      "old": "No person holding an office of profit or trust under the United States may accept any present, emolument, office, or title from any King, Prince, or foreign State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Every State shall abide by the determination of the United States in Congress assembled on all questions submitted to them by this confederation.",
+      "old": "Nothing in this Constitution shall be construed so as to Prejudice any Claims of the United States, or of any particular State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "A delegate is not capable of holding any office under the United States for which he or another for his benefit receives any salary, fees, or emolument of any kind.",
+      "old": "The United States in Congress assembled has the sole and exclusive power to appoint all officers of the land forces in the service of the United States excepting regimental officers.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Senate of the United States is composed of two Senators from each State, chosen by the Legislature thereof for six years, and each Senator has one vote.",
+      "old": "The Senate of the United States is composed of two Senators from each State, elected by the people thereof for six years, and each Senator has one vote.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person holding an office of profit or trust under the United States may accept any present, emolument, office, or title from any King, Prince, or foreign State.",
+      "old": "No title of nobility shall be granted by the United States, and no person holding any office of profit or trust under them shall accept any present, emolument, office, or title of any kind whatever from any king, prince, or foreign state without the consent of Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All political connection between the colonies and Great Britain is totally dissolved.",
+      "old": "The United States in Congress assembled shall build and equip a navy.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall keep Troops or Ships of War in time of Peace without the Consent of Congress.",
+      "old": "The States bind themselves to assist each other against all force offered to or attacks made upon them on account of religion, sovereignty, trade, or any other pretense whatever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United Colonies are Free and Independent States.",
+      "old": "The Congress shall assemble at least once in every year.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "The Congress shall coin money, regulate its value and that of foreign coin, and fix the standard of weights and measures.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The right of the people to be secure in their persons, houses, papers, and effects against unreasonable searches and seizures shall not be violated.",
+      "old": "Electors shall transmit their sealed lists to the seat of the government of the United States, directed to the President of the Senate.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Ratification by nine states is sufficient to establish the Constitution between those ratifying states.",
+      "old": "District electors are in addition to those appointed by the States and are considered for election purposes to be electors appointed by a State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "old": "If any Bill is not returned by the President within ten Days (Sundays excepted) after presentation, it becomes a Law unless Congress adjourns to prevent its return.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Treaties are made by the President with the advice and consent of the Senate, provided two thirds of Senators present concur.",
+      "old": "A person who has held or acted as President for more than two years of a term to which another was elected may not be elected President more than once.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person may serve as president for more than one year in any term of three years.",
+      "old": "A person who has held or acted as President for more than two years of a term to which another was elected may not be elected President more than once.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United Colonies are Free and Independent States.",
+      "old": "Every State shall abide by the determination of the United States in Congress assembled on all questions submitted to them by this confederation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The terms of Senators and Representatives end at noon on the 3d day of January.",
+      "old": "A majority of each House constitutes a quorum to do business.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In case of the Removal, Death, Resignation, or Inability of the President, the powers devolve on the Vice President, and if both are unavailable, an Officer declared by Congress acts as President until the Disability is removed or a new President is elected.",
+      "old": "When there is a vacancy in the office of the Vice President, the President shall nominate a Vice President who takes office upon confirmation by a majority vote of both Houses of Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The privilege of the writ of habeas corpus shall not be suspended unless in cases of rebellion or invasion when public safety requires it.",
+      "old": "No bill of attainder or ex post facto law shall be passed.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The net Produce of all Duties and Imposts laid by any State on Imports or Exports shall be for the Use of the Treasury of the United States.",
+      "old": "Powers not delegated to the United States by the Constitution and not prohibited to the States are reserved to the States or to the people.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When a long train of abuses evinces a design to reduce people under absolute Despotism, it is their right and duty to throw off such Government and provide new Guards for future security.",
+      "old": "No person who has previously taken an oath to support the Constitution of the United States as a member of Congress, officer of the United States, member of any State legislature, or executive or judicial officer of any State may serve as a Senator or Representative in Congress, elector of President and Vice-President, or hold any civil or military office under the United States or any State if they have engaged in insurrection or rebellion against the same, or given aid or comfort to its enemies.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Free inhabitants of each State are entitled to all privileges and immunities of free citizens in the several States.",
+      "old": "Representatives and direct Taxes shall be apportioned among the several States according to their respective Numbers, determined by adding to the whole Number of free Persons, including those bound to Service for a Term of Years, and excluding Indians not taxed, three fifths of all other Persons.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled is the last resort on appeal in all disputes between two or more States concerning boundary, jurisdiction, or any other causes whatever.",
+      "old": "In case of the removal of the President from office or of his death or resignation, the Vice President shall become President.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Paupers, vagabonds, and fugitives from justice are not entitled to the privileges and immunities of free citizens in other States.",
+      "old": "The right of citizens of the United States to vote shall not be denied or abridged by the United States or by any State on account of race, color, or previous condition of servitude.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "old": "The Congress shall have the power to regulate commerce with foreign nations, among the several states, and with Indian tribes.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall grant commissions to any ships or vessels of war nor letters of marque or reprisal except it be after a declaration of war by the United States in Congress assembled and then only against the Kingdom or State and the subjects thereof against which war has been so declared and under such regulations as shall be established by the United States in Congress assembled unless such State be infested by pirates in which case vessels of war may be fitted out for that occasion and kept so long as the danger shall continue or until the United States in Congress assembled shall determine otherwise.",
+      "old": "No State shall grant Letters of Marque and Reprisal.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In determining questions in the United States in Congress assembled, each State shall have one vote.",
+      "old": "The House of Representatives shall be composed of Members chosen every second Year by the People of the several States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to regulate trade and manage all affairs with Indians not members of any State, provided that the legislative right of any State within its own limits is not infringed or violated.",
+      "old": "The Congress has Power to dispose of and make all needful Rules and Regulations respecting the Territory or other Property belonging to the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The style of the Confederacy is \"The United States of America\".",
+      "old": "After one year from the ratification of this article, the manufacture, sale, or transportation of intoxicating liquors within, the importation thereof into, or the exportation thereof from the United States and all territory subject to its jurisdiction for beverage purposes is prohibited.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each state retains its sovereignty, freedom, and independence, as well as every power, jurisdiction, and right not expressly delegated to the United States in Congress assembled.",
+      "old": "All charges of war and other expenses for the common defense or general welfare allowed by Congress shall be defrayed from a common treasury supplied by states in proportion to the value of all land within each state.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall keep Troops or Ships of War in time of Peace without the Consent of Congress.",
+      "old": "Citizens of each State are entitled to all Privileges and Immunities of Citizens in the several States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States have full power to levy war, conclude peace, contract alliances, establish commerce, and do all other acts which independent states may of right do.",
+      "old": "No State shall engage in any war without the consent of the United States in Congress assembled unless such State be actually invaded by enemies or shall have received certain advice of a resolution being formed by some nation of Indians to invade such State and the danger is so imminent as not to admit of a delay till the United States in Congress assembled can be consulted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Every Bill passed by both Houses must be presented to the President; if disapproved and returned with objections, it becomes a Law only if repassed by two thirds of each House after reconsideration.",
+      "old": "No person constitutionally ineligible to the office of President shall be eligible to that of Vice-President of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Only a natural born Citizen or a Citizen at the time of the Adoption of this Constitution who has attained to the Age of thirty five Years and been fourteen Years a Resident within the United States is eligible for the Office of President.",
+      "old": "No person constitutionally ineligible to the office of President shall be eligible to that of Vice-President of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to appoint all officers of the land forces in the service of the United States excepting regimental officers.",
+      "old": "The President shall commission all the officers of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When land forces are raised by any State for the common defense, all officers of or under the rank of colonel shall be appointed by the legislature of each State respectively, by whom such forces shall be raised, or in such manner as such State shall direct.",
+      "old": "The United States in Congress assembled has the sole and exclusive power to appoint all officers of the land forces in the service of the United States excepting regimental officers.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All political connection between the colonies and Great Britain is totally dissolved.",
+      "old": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All political connection between the colonies and Great Britain is totally dissolved.",
+      "old": "Full faith and credit shall be given in each State to the records, acts, and judicial proceedings of the courts and magistrates of every other State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In time of peace, no State may keep up a vessel of war except such number as is deemed necessary by the United States in Congress assembled for its defense or trade.",
+      "old": "The United States in Congress assembled shall build and equip a navy.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Every Order, Resolution, or Vote requiring the Concurrence of both Houses (except on questions of Adjournment) must be presented to the President and shall take Effect only if approved by him or repassed by two thirds of each House following disapproval.",
+      "old": "Congress may remove the disability preventing such persons from holding office by a vote of two-thirds of each House.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall lay imposts or duties that interfere with stipulations in treaties entered into by the United States in Congress assembled with any King, Prince, or State pursuant to treaties proposed to France and Spain.",
+      "old": "The Congress shall have the power to lay and collect taxes, duties, imposts, and excises to pay debts and provide for the common defense and general welfare of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by conventions in the several States within seven years from the date of submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall engage in War unless actually invaded or in such imminent Danger as will not admit of delay.",
+      "old": "The Congress shall declare war, grant letters of marque and reprisal, and make rules concerning captures on land and water.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Every Order, Resolution, or Vote requiring the Concurrence of both Houses (except on questions of Adjournment) must be presented to the President and shall take Effect only if approved by him or repassed by two thirds of each House following disapproval.",
+      "old": "The Congress shall have the power to lay and collect taxes, duties, imposts, and excises to pay debts and provide for the common defense and general welfare of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Restrictions on trade and commerce shall not prevent the removal of property imported into any State to any other State where the owner is an inhabitant.",
+      "old": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Vice President is the person with the next highest number of electoral votes after the President; if there is a tie among remaining candidates, the Senate chooses the Vice President by ballot.",
+      "old": "A quorum for the Senate to choose a Vice-President consists of two-thirds of the whole number of Senators.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "A majority of all the states is necessary for the House of Representatives to make a choice of President.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All political connection between the colonies and Great Britain is totally dissolved.",
+      "old": "All charges of war and other expenses for the common defense or general welfare allowed by Congress shall be defrayed from a common treasury supplied by states in proportion to the value of all land within each state.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive right to determine on peace and war.",
+      "old": "The Congress shall declare war, grant letters of marque and reprisal, and make rules concerning captures on land and water.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of the several States within seven years from the date of submission to the States by Congress.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The President holds office for four years and is elected by electors appointed by each state legislature, with no Senator, Representative, or federal officer eligible to serve as an elector.",
+      "old": "Electors shall make distinct lists of all persons voted for as President and of all persons voted for as Vice-President, including the number of votes for each.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "old": "The Congress shall assemble at least once in every Year on the first Monday in December unless they appoint a different Day by Law.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The people of each State shall have free ingress and regress to and from any other State.",
+      "old": "No person who has previously taken an oath to support the Constitution of the United States as a member of Congress, officer of the United States, member of any State legislature, or executive or judicial officer of any State may serve as a Senator or Representative in Congress, elector of President and Vice-President, or hold any civil or military office under the United States or any State if they have engaged in insurrection or rebellion against the same, or given aid or comfort to its enemies.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "This article is inoperative unless it has been ratified as a constitutional amendment by conventions in the several States within seven years from the date of submission to the States by Congress.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States have full power to levy war, conclude peace, contract alliances, establish commerce, and do all other acts which independent states may of right do.",
+      "old": "No State shall enter into any Treaty, Alliance, or Confederation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Restrictions on trade and commerce shall not prevent the removal of property imported into any State to any other State where the owner is an inhabitant.",
+      "old": "In time of peace, no State may keep up a vessel of war except such number as is deemed necessary by the United States in Congress assembled for its defense or trade.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "It is the Right of the People to alter or abolish any Form of Government that becomes destructive of these ends and institute new Government.",
+      "old": "A person who has held or acted as President for more than two years of a term to which another was elected may not be elected President more than once.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All duties, imposts, and excises shall be uniform throughout the United States.",
+      "old": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States have full power to levy war, conclude peace, contract alliances, establish commerce, and do all other acts which independent states may of right do.",
+      "old": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All charges of war and other expenses for the common defense or general welfare allowed by Congress shall be defrayed from a common treasury supplied by states in proportion to the value of all land within each state.",
+      "old": "The United States in Congress assembled shall ascertain necessary sums of money to be raised and appropriate them for public expenses.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The style of the Confederacy is \"The United States of America\".",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of the several States within seven years from the date of submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No capitation or other direct tax shall be laid unless in proportion to the census or enumeration directed to be taken.",
+      "old": "The Congress shall have power to lay and collect taxes on incomes, from whatever source derived, without apportionment among the several States, and without regard to any census or enumeration.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "old": "Every Order, Resolution, or Vote requiring the Concurrence of both Houses (except on questions of Adjournment) must be presented to the President and shall take Effect only if approved by him or repassed by two thirds of each House following disapproval.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "If the House of Representatives does not choose a President before the fourth day of March next following when the right of choice devolves upon them, the Vice-President shall act as President.",
+      "old": "The Congress may by law provide for the case wherein neither a President elect nor a Vice President elect has qualified, declaring who shall then act as President or the manner in which one who is to act shall be selected, and such person shall act accordingly until a President or Vice President qualifies.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The people of each State shall have free ingress and regress to and from any other State.",
+      "old": "After one year from the ratification of this article, the manufacture, sale, or transportation of intoxicating liquors within, the importation thereof into, or the exportation thereof from the United States and all territory subject to its jurisdiction for beverage purposes is prohibited.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "A delegate is not capable of holding any office under the United States for which he or another for his benefit receives any salary, fees, or emolument of any kind.",
+      "old": "No law varying the compensation for the services of Senators and Representatives shall take effect until an election of Representatives has intervened.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall grant commissions to any ships or vessels of war nor letters of marque or reprisal except it be after a declaration of war by the United States in Congress assembled and then only against the Kingdom or State and the subjects thereof against which war has been so declared and under such regulations as shall be established by the United States in Congress assembled unless such State be infested by pirates in which case vessels of war may be fitted out for that occasion and kept so long as the danger shall continue or until the United States in Congress assembled shall determine otherwise.",
+      "old": "The United States in Congress assembled has the sole and exclusive right to determine on peace and war.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When a long train of abuses evinces a design to reduce people under absolute Despotism, it is their right and duty to throw off such Government and provide new Guards for future security.",
+      "old": "The United Colonies are Free and Independent States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Congress shall make no law abridging the freedom of speech.",
+      "old": "The right of citizens of the United States to vote shall not be denied or abridged by the United States or by any State on account of sex.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "old": "No State shall enter into any Treaty, Alliance, or Confederation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Prudence dictates that Governments long established should not be changed for light and transient causes.",
+      "old": "The terms of the President and Vice President end at noon on the 20th day of January.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "A question on any point other than adjourning from day to day shall not be determined unless by the votes of the majority of the United States in Congress assembled.",
+      "old": "The Committee of the States, or any nine of them, is authorized to execute powers of Congress during recess if vested by the consent of nine states.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The importation of persons shall not be prohibited by Congress prior to the year one thousand eight hundred and eight, but a tax or duty may be imposed on such importation, not exceeding ten dollars for each person.",
+      "old": "The right of citizens to vote in any primary or other election for President, Vice President, electors, Senator, or Representative shall not be denied or abridged by the United States or any State due to failure to pay a poll tax or other tax.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When the right to vote is denied or abridged for male inhabitants twenty-one years of age and citizens of the United States, except for participation in rebellion or other crime, the basis of representation in that State shall be reduced in proportion to the number of such excluded citizens relative to all male citizens twenty-one years of age in the State.",
+      "old": "The right of citizens of the United States who are eighteen years of age or older to vote shall not be denied or abridged by the United States or any State on account of age.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The States bind themselves to assist each other against all force offered to or attacks made upon them on account of religion, sovereignty, trade, or any other pretense whatever.",
+      "old": "No imposition, duty, or restriction shall be laid by any State on the property of the United States or either of them.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "old": "The United States in Congress assembled shall have authority to appoint a committee of one delegate from each State to sit during recesses and manage general affairs.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Paupers, vagabonds, and fugitives from justice are not entitled to the privileges and immunities of free citizens in other States.",
+      "old": "A person guilty of or charged with treason, felony, or other high misdemeanor who flees from justice and is found in another State shall be delivered up to the state having jurisdiction upon demand of that state's Governor or executive power.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The importation of persons shall not be prohibited by Congress prior to the year one thousand eight hundred and eight, but a tax or duty may be imposed on such importation, not exceeding ten dollars for each person.",
+      "old": "After one year from the ratification of this article, the manufacture, sale, or transportation of intoxicating liquors within, the importation thereof into, or the exportation thereof from the United States and all territory subject to its jurisdiction for beverage purposes is prohibited.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "When a long train of abuses evinces a design to reduce people under absolute Despotism, it is their right and duty to throw off such Government and provide new Guards for future security.",
+      "old": "No law varying the compensation for the services of Senators and Representatives shall take effect until an election of Representatives has intervened.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Paupers, vagabonds, and fugitives from justice are not entitled to the privileges and immunities of free citizens in other States.",
+      "old": "All persons born or naturalized in the United States and subject to its jurisdiction are citizens of the United States and of their state of residence.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Full faith and credit shall be given in each State to the records, acts, and judicial proceedings of the courts and magistrates of every other State.",
+      "old": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person may serve as president for more than one year in any term of three years.",
+      "old": "A majority of all the states is necessary for the House of Representatives to make a choice of President.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Congress shall decide the issue regarding presidential inability, assembling within forty-eight hours for that purpose if not in session.",
+      "old": "The United States in Congress assembled shall never engage in a war, grant letters of marque or reprisal in time of peace, enter into treaties or alliances, coin money, regulate the value thereof, ascertain sums and expenses for defense and welfare, emit bills, borrow money on the credit of the United States, appropriate money, agree upon the number of vessels of war to be built or purchased or land or sea forces to be raised, or appoint a commander in chief of the army or navy unless nine States assent.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Electors meet in their respective states to vote by ballot for two persons (at least one from a different state), then sign, certify, and transmit a sealed list of votes to the President of the Senate.",
+      "old": "Electors shall name in their ballots the person voted for as President and in distinct ballots the person voted for as Vice-President.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No Amendment made prior to the Year One thousand eight hundred and eight shall affect the first and fourth Clauses in the Ninth Section of the first Article.",
+      "old": "Neither the United States nor any State shall assume or pay any debt incurred in aid of insurrection or rebellion against the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person shall be capable of being a delegate for more than three years in any term of six years.",
+      "old": "No person shall be elected to the office of President more than twice.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Only a natural born Citizen or a Citizen at the time of the Adoption of this Constitution who has attained to the Age of thirty five Years and been fourteen Years a Resident within the United States is eligible for the Office of President.",
+      "old": "A person who has held or acted as President for more than two years of a term to which another was elected may not be elected President more than once.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No two or more States shall enter into any treaty, confederation, or alliance without the consent of the United States in Congress assembled specifying accurately the purposes and duration thereof.",
+      "old": "No State shall enter into any Treaty, Alliance, or Confederation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Congress shall assemble at least once in every Year on the first Monday in December unless they appoint a different Day by Law.",
+      "old": "The Congress shall assemble at least once in every year.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall enter into any conference, agreement, alliance, or treaty with any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "old": "No State shall enter into any Agreement or Compact with another State or with a foreign Power without the Consent of Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The terms of the President and Vice President end at noon on the 20th day of January.",
+      "old": "The House of Representatives shall chuse their Speaker and other Officers; and shall have the sole Power of Impeachment.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The importation of persons shall not be prohibited by Congress prior to the year one thousand eight hundred and eight, but a tax or duty may be imposed on such importation, not exceeding ten dollars for each person.",
+      "old": "The Congress shall have power to enforce this article by appropriate legislation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "This Constitution, federal laws made in pursuance thereof, and treaties made or to be made under U.S. authority constitute the supreme law of the land, binding state judges notwithstanding any contrary state constitution or law.",
+      "old": "The Judicial power of the United States shall not be construed to extend to any suit in law or equity commenced or prosecuted against one of the United States by Citizens of another State, or by Citizens or Subjects of any Foreign State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In determining questions in the United States in Congress assembled, each State shall have one vote.",
+      "old": "District electors are in addition to those appointed by the States and are considered for election purposes to be electors appointed by a State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No Person shall be a Representative who has not attained to the Age of twenty five Years and been seven Years a Citizen of the United States.",
+      "old": "Electors in each State shall have the Qualifications requisite for Electors of the most numerous Branch of the State Legislature.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates shall be annually appointed in such manner as the legislatures of each State shall direct to meet in Congress on the first Monday in November.",
+      "old": "The Congress of the United States may adjourn to any time within the year and any place within the United States provided no period of adjournment exceeds six months.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In time of peace, no State may keep up a vessel of war except such number as is deemed necessary by the United States in Congress assembled for its defense or trade.",
+      "old": "The United States in Congress assembled shall never engage in a war, grant letters of marque or reprisal in time of peace, enter into treaties or alliances, coin money, regulate the value thereof, ascertain sums and expenses for defense and welfare, emit bills, borrow money on the credit of the United States, appropriate money, agree upon the number of vessels of war to be built or purchased or land or sea forces to be raised, or appoint a commander in chief of the army or navy unless nine States assent.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person may serve as president for more than one year in any term of three years.",
+      "old": "No person constitutionally ineligible to the office of President shall be eligible to that of Vice-President of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Articles of Confederation shall be inviolably observed by every State and the Union shall be perpetual; no alteration may be made unless agreed to in a Congress of the United States and confirmed by the legislatures of every State.",
+      "old": "Amendments proposed by either method are valid as Part of this Constitution when ratified by the Legislatures or Conventions in three fourths of the several States, as the mode may be proposed by the Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Senate of the United States is composed of two Senators from each State, chosen by the Legislature thereof for six years, and each Senator has one vote.",
+      "old": "When vacancies happen in a State's Senate representation, the executive authority of that State issues writs of election to fill them, unless the legislature empowers the executive to make temporary appointments until the people fill the vacancies by election as directed.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of the several States within seven years from the date of submission to the States by Congress.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The people of each State shall have free ingress and regress to and from any other State.",
+      "old": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Articles of Confederation shall be inviolably observed by every State and the Union shall be perpetual; no alteration may be made unless agreed to in a Congress of the United States and confirmed by the legislatures of every State.",
+      "old": "Ratification by nine states is sufficient to establish the Constitution between those ratifying states.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In determining questions in the United States in Congress assembled, each State shall have one vote.",
+      "old": "Congress shall decide the issue regarding presidential inability, assembling within forty-eight hours for that purpose if not in session.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates requesting it shall be furnished with a transcript of the journal except for parts relating to treaties, alliances or military operations that in Congress's judgement require secrecy so they may lay it before their state legislatures.",
+      "old": "The Congress shall declare war, grant letters of marque and reprisal, and make rules concerning captures on land and water.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person shall be capable of being a delegate for more than three years in any term of six years.",
+      "old": "A person who has held or acted as President for more than two years of a term to which another was elected may not be elected President more than once.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "If vacancies happen by resignation or otherwise during the recess of a State Legislature, the Executive thereof makes temporary appointments until the next meeting of the Legislature, which then fills such vacancies.",
+      "old": "When vacancies happen in a State's Senate representation, the executive authority of that State issues writs of election to fill them, unless the legislature empowers the executive to make temporary appointments until the people fill the vacancies by election as directed.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Congress shall assemble at least once in every Year on the first Monday in December unless they appoint a different Day by Law.",
+      "old": "If no person has a majority of electoral votes for President, the House of Representatives shall choose immediately by ballot from among the persons having the highest numbers not exceeding three on the list.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "old": "The right of citizens of the United States who are eighteen years of age or older to vote shall not be denied or abridged by the United States or any State on account of age.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The people of each State shall have free ingress and regress to and from any other State.",
+      "old": "People of one State shall enjoy all privileges of trade and commerce in another State subject to the same duties, impositions, and restrictions as the inhabitants thereof.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive right to determine on peace and war.",
+      "old": "The United States in Congress assembled shall build and equip a navy.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Every State shall abide by the determination of the United States in Congress assembled on all questions submitted to them by this confederation.",
+      "old": "The United States shall guarantee to every State in this Union a Republican Form of Government.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Every Bill passed by both Houses must be presented to the President; if disapproved and returned with objections, it becomes a Law only if repassed by two thirds of each House after reconsideration.",
+      "old": "In cases where a Bill is overridden or reconsidered following presidential veto, the Votes of both Houses shall be determined by yeas and Nays, and the Names of the Persons voting for and against the Bill shall be entered on the Journal of each House respectively.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Neither slavery nor involuntary servitude shall exist within the United States or any place subject to their jurisdiction, except as a punishment for crime whereof the party has been duly convicted.",
+      "old": "The President resumes the powers and duties of his office upon transmitting a written declaration that no inability exists unless the Vice President and a majority of either the principal officers of the executive department or such other body as Congress may by law provide transmit within four days to the President pro tempore of the Senate and the Speaker of the House of Representatives their written declaration that the President is unable to discharge the powers and duties of his office.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "In determining questions in the United States in Congress assembled, each State shall have one vote.",
+      "old": "Representatives and direct Taxes shall be apportioned among the several States according to their respective Numbers, determined by adding to the whole Number of free Persons, including those bound to Service for a Term of Years, and excluding Indians not taxed, three fifths of all other Persons.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person who has previously taken an oath to support the Constitution of the United States as a member of Congress, officer of the United States, member of any State legislature, or executive or judicial officer of any State may serve as a Senator or Representative in Congress, elector of President and Vice-President, or hold any civil or military office under the United States or any State if they have engaged in insurrection or rebellion against the same, or given aid or comfort to its enemies.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall send or receive an embassy to or from any King, Prince, or State without the consent of the United States in Congress assembled.",
+      "old": "The United States in Congress assembled has the sole and exclusive right to send and receive ambassadors.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The President holds office for four years and is elected by electors appointed by each state legislature, with no Senator, Representative, or federal officer eligible to serve as an elector.",
+      "old": "The District constituting the seat of Government shall appoint electors for President and Vice President in a manner directed by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive right to determine on peace and war.",
+      "old": "The United States in Congress assembled shall never engage in a war, grant letters of marque or reprisal in time of peace, enter into treaties or alliances, coin money, regulate the value thereof, ascertain sums and expenses for defense and welfare, emit bills, borrow money on the credit of the United States, appropriate money, agree upon the number of vessels of war to be built or purchased or land or sea forces to be raised, or appoint a commander in chief of the army or navy unless nine States assent.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The person having the greatest number of votes for President shall be the President if such number is a majority of the whole number of Electors appointed.",
+      "old": "District electors are in addition to those appointed by the States and are considered for election purposes to be electors appointed by a State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "It is the Right of the People to alter or abolish any Form of Government that becomes destructive of these ends and institute new Government.",
+      "old": "The United States have full power to levy war, conclude peace, contract alliances, establish commerce, and do all other acts which independent states may of right do.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All vacancies for officers of or under the rank of colonel in state-raised land forces shall be filled up by the State which first made the appointment.",
+      "old": "The United States in Congress assembled has the sole and exclusive power to appoint all officers of the naval forces and commission all officers whatever in the service of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No imposition, duty, or restriction shall be laid by any State on the property of the United States or either of them.",
+      "old": "This article is inoperative unless it has been ratified as a constitutional amendment by the legislatures of three-fourths of the several States within seven years from the date of its submission to the States by Congress.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall pass any Law impairing the Obligation of Contracts.",
+      "old": "The Congress shall establish an uniform rule of naturalization and uniform laws on the subject of bankruptcies throughout the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall lay any Imposts or Duties on Imports or Exports without the Consent of the Congress, except what may be absolutely necessary for executing its inspection Laws.",
+      "old": "The Congress shall establish an uniform rule of naturalization and uniform laws on the subject of bankruptcies throughout the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No person shall be deprived of life, liberty, or property without due process of law.",
+      "old": "The Trial of all Crimes, except in Cases of Impeachment, shall be by Jury held in the State where the Crime was committed; if not committed within any State, the Trial shall be at such Place or Places as Congress may direct by Law.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "At least one of the persons voted for as President or Vice-President shall not be an inhabitant of the same state with the elector voting for them.",
+      "old": "If the President elect has died at the time fixed for the beginning of the term, the Vice President elect shall become President.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "All allegiance to the British Crown is absolved.",
+      "old": "Each State shall maintain its own delegates in a meeting of the States and while they act as members of the committee of the States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall engage in any war without the consent of the United States in Congress assembled unless such State be actually invaded by enemies or shall have received certain advice of a resolution being formed by some nation of Indians to invade such State and the danger is so imminent as not to admit of a delay till the United States in Congress assembled can be consulted.",
+      "old": "The Congress shall raise and support armies, but no appropriation of money to that use shall be for a longer term than two years.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled has the sole and exclusive power to establish or regulate post offices from one State to another throughout the United States and exact such postage on papers passing through them as may be requisite to defray the expenses of said office.",
+      "old": "The Congress shall establish post offices and post roads.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall keep Troops or Ships of War in time of Peace without the Consent of Congress.",
+      "old": "Congress provides for organizing, arming, and disciplining the Militia and governing that part employed in U.S. service, while States retain appointment of officers and authority to train militia according to Congress-prescribed discipline.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "A quorum for the House of Representatives to choose a President consists of members from two-thirds of the states.",
+      "old": "Representatives shall be apportioned among the several States according to their respective numbers, counting the whole number of persons in each State, excluding Indians not taxed.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall grant commissions to any ships or vessels of war nor letters of marque or reprisal except it be after a declaration of war by the United States in Congress assembled and then only against the Kingdom or State and the subjects thereof against which war has been so declared and under such regulations as shall be established by the United States in Congress assembled unless such State be infested by pirates in which case vessels of war may be fitted out for that occasion and kept so long as the danger shall continue or until the United States in Congress assembled shall determine otherwise.",
+      "old": "The United States in Congress assembled has the sole and exclusive power to appoint all officers of the naval forces and commission all officers whatever in the service of the United States.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Judgment in Cases of Impeachment shall not extend further than to removal from Office and disqualification to hold and enjoy any Office of honor, Trust or Profit under the United States.",
+      "old": "The Party convicted in an impeachment case is liable and subject to Indictment, Trial, Judgment and Punishment according to Law.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Delegates requesting it shall be furnished with a transcript of the journal except for parts relating to treaties, alliances or military operations that in Congress's judgement require secrecy so they may lay it before their state legislatures.",
+      "old": "No State shall enter into any Treaty, Alliance, or Confederation.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No State shall lay imposts or duties that interfere with stipulations in treaties entered into by the United States in Congress assembled with any King, Prince, or State pursuant to treaties proposed to France and Spain.",
+      "old": "No treaty of commerce shall be made whereby the legislative power of the respective States is restrained from imposing imposts and duties on foreigners as their own people are subjected to, or from prohibiting the exportation or importation of any species of goods or commodities whatsoever.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The privilege of the writ of habeas corpus shall not be suspended unless in cases of rebellion or invasion when public safety requires it.",
+      "old": "The right of the people to be secure in their persons, houses, papers, and effects against unreasonable searches and seizures shall not be violated.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The people of each State shall have free ingress and regress to and from any other State.",
+      "old": "The transportation or importation into any State, Territory, or possession of the United States for delivery or use therein of intoxicating liquors in violation of local laws is prohibited.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Vice President is the person with the next highest number of electoral votes after the President; if there is a tie among remaining candidates, the Senate chooses the Vice President by ballot.",
+      "old": "District electors are in addition to those appointed by the States and are considered for election purposes to be electors appointed by a State.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The United States in Congress assembled shall never engage in a war, grant letters of marque or reprisal in time of peace, enter into treaties or alliances, coin money, regulate the value thereof, ascertain sums and expenses for defense and welfare, emit bills, borrow money on the credit of the United States, appropriate money, agree upon the number of vessels of war to be built or purchased or land or sea forces to be raised, or appoint a commander in chief of the army or navy unless nine States assent.",
+      "old": "The Committee of the States, or any nine of them, is authorized to execute powers of Congress during recess if vested by the consent of nine states.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "State legislatures must appoint regimental officers, raise men, and cloath, arm, and equip them at the expense of the United States so they march to the appointed place within the agreed time.",
+      "old": "Congress provides for organizing, arming, and disciplining the Militia and governing that part employed in U.S. service, while States retain appointment of officers and authority to train militia according to Congress-prescribed discipline.",
+      "relation": "conflicts"
+    }
+  ]
+}

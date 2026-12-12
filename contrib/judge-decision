@@ -3,11 +3,11 @@
 
     canon config set judge "python3 /path/to/contrib/judge-decision"
 
-Reads canon's ask on stdin, {"new": ..., "candidates": [{"id", "text", "area"}]},
-asks POST <JUDGE_ENDPOINT>/v1/systemone once per candidate, all at once, and
-prints one line per answer: {"id", "relation", "p"}, p being the probability
-of the chosen relation. A candidate whose call fails gets no line; canon
-reports it as could-not-judge.
+Reads canon's ask on stdin, {"pairs": [{"new_id", "new", "old_id", "old", "area"}]},
+asks POST <JUDGE_ENDPOINT>/v1/systemone once per pair, all at once, and prints
+one line per answer: {"new_id", "old_id", "relation", "p"}, p being the
+probability of the chosen relation. A pair whose call fails gets no line;
+canon reports it as could-not-judge.
 
 Serving: llama-server -m <decision model gguf> -b 4096 -ub 4096
 A decision model runs in embedding mode and reads a whole input in one batch.
@@ -15,6 +15,7 @@ At the default -b 512 a pair longer than 512 tokens is refused.
 
 JUDGE_ENDPOINT  the server, default http://127.0.0.1:9742
 JUDGE_MODEL     sent as "model" when set; one model per server needs none
+JUDGE_PARALLEL  calls in flight at once, default 8
 """
 import concurrent.futures
 import json
@@ -24,6 +25,7 @@ import urllib.request
 
 ENDPOINT = os.environ.get("JUDGE_ENDPOINT", "http://127.0.0.1:9742").rstrip("/")
 MODEL = os.environ.get("JUDGE_MODEL")
+PARALLEL = int(os.environ.get("JUDGE_PARALLEL", "8"))
 CRITERIA = {
     "conflicts": "both cannot hold",
     "changes": "NEW alters, narrows or replaces what OLD says",
@@ -33,9 +35,9 @@ CRITERIA = {
 INSTRUCTIONS = "How does NEW relate to OLD, two rules from one rulebook?"
 
 
-def judge(new, old):
+def judge(pair):
     body = {
-        "state": f"NEW: {new}\n\nOLD: {old['text']}",
+        "state": f"NEW: {pair['new']}\n\nOLD: {pair['old']}",
         "questions": {
             "rel": {"type": "choice", "instructions": INSTRUCTIONS, "criteria": CRITERIA}
         },
@@ -50,19 +52,20 @@ def judge(new, old):
     with urllib.request.urlopen(req, timeout=300) as r:
         answer = json.load(r)["answers"]["rel"]
     choice = answer["choice"]
-    return {"id": old["id"], "relation": choice, "p": answer["probabilities"][choice]}
+    p = answer["probabilities"][choice]
+    return {"new_id": pair["new_id"], "old_id": pair["old_id"], "relation": choice, "p": p}
 
 
 def main():
-    ask = json.load(sys.stdin)
-    candidates = ask["candidates"]
-    with concurrent.futures.ThreadPoolExecutor(max(1, len(candidates))) as pool:
-        futures = {pool.submit(judge, ask["new"], c): c for c in candidates}
+    pairs = json.load(sys.stdin)["pairs"]
+    with concurrent.futures.ThreadPoolExecutor(max(1, PARALLEL)) as pool:
+        futures = {pool.submit(judge, p): p for p in pairs}
         for f in concurrent.futures.as_completed(futures):
             try:
                 print(json.dumps(f.result()), flush=True)
             except Exception as e:  # one pair failing leaves the others standing
-                print(f"judge-decision: {futures[f]['id']}: {e}", file=sys.stderr)
+                p = futures[f]
+                print(f"judge-decision: {p['new_id']} against {p['old_id']}: {e}", file=sys.stderr)
 
 
 if __name__ == "__main__":

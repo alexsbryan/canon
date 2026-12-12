@@ -90,9 +90,7 @@ pub(crate) const VERBS: &[Verb] = &[
     ("diff", &[], &["--json", "--propose", "--upstream"], crate::lineage::diff),
     ("upgrade", &[], &["--paste"], crate::lineage::upgrade),
     ("merge-driver", &[], &[], crate::lineage::merge_driver),
-    // `--allow-remote` guarded the endpoint `conflicts` used to call; the judge
-    // is a program the person names, so it does nothing now. Kept: contract/cli.txt.
-    ("conflicts", &[], &["--allow-remote", "--json"], crate::judge::conflicts),
+    ("conflicts", &[], &["--json"], crate::judge::conflicts),
     ("config", &[], &[], crate::cmds::config),
     ("draft", &["--as", "--continue", "--from", "--max-chunks", "--replay", "--since"], &["--accept-all", "--allow-remote", "--dry-run", "--from-git", "--include-ignored", "--json", "--resume", "--yes"], crate::draft::run),
     ("check", &["--about", "--amends", "--area"], &["--allow-remote", "--irreversible", "--json"], crate::check::run),

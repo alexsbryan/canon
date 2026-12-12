@@ -37,6 +37,10 @@ TAPE=${TAPE:-fixtures/maple-house/runs/demo-tape/run.json}
 SEED=${SEED:-fixtures/maple-house/accepted}
 DOC=fixtures/maple-house/maple-house.md
 FOUNDING=fixtures/founding/runs/pod-27b/sweep/run-1788143950.json
+# The recordings' tension stage was recorded with these judges
+# (draft::tests::rerecord_judged_runs); a replay asks the same one.
+TAPE_JUDGE="python3 fixtures/judge/fake-judge fixtures/judge/draft/maple-house-demo-tape.json"
+FOUNDING_JUDGE="python3 fixtures/judge/fake-judge fixtures/judge/draft/founding-pod-27b-sweep.json"
 AUTO=0; OFFLINE=0
 for a in "$@"; do
   [ "$a" = "--auto" ] && AUTO=1
@@ -86,6 +90,12 @@ if [ $OFFLINE -eq 0 ]; then
     exit 2
   fi
   echo "endpoint  $ep"
+  judge=${CANON_JUDGE:-$(sed -n 's/^judge *= *//p' "$CANON_DIR/config" 2>/dev/null)}
+  if [ -z "$judge" ]; then
+    echo "no judge configured. act 4 needs one: canon config set judge \"python3 contrib/judge-decision\""
+    exit 2
+  fi
+  echo "judge     $judge"
 fi
 
 # ── cold open ───────────────────────────────────────────────
@@ -146,7 +156,7 @@ if [ -f "$TAPE" ]; then
     say "A recording: the 48 replies a real model gave to this command,"
     say "run back through the same steps."
   fi
-  run $CANON draft --replay "$TAPE"
+  CANON_JUDGE="$TAPE_JUDGE" run $CANON draft --replay "$TAPE"
   TAPED=1
 else
   say "Accept the first two guest rules. Then the two late reversals:"
@@ -542,11 +552,11 @@ if [ -f "$FOUNDING" ]; then
   FDEMO="$DEMO/founding"; rm -rf "$FDEMO"; mkdir -p "$FDEMO/.canon"
   export CANON_DIR="$FDEMO/.canon"
   $CANON init --profile house >/dev/null
-  run $CANON draft --replay "$FOUNDING"
+  CANON_JUDGE="$FOUNDING_JUDGE" run $CANON draft --replay "$FOUNDING"
   wait_
 
-  # ── act 14 · four of 283 ──────────────────────────────────
-  beat "283 contradictions proposed. Four of them."
+  # ── act 14 · four of them ─────────────────────────────────
+  beat "Contradictions proposed. Four of them."
   run python3 ./scripts/founding-highlights.py "$FOUNDING"
   say "The fourth is wrong. It proposes things that aren't there."
   say "That is why people review, one at a time. That is why every proposal"

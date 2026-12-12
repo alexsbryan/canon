@@ -1,0 +1,66 @@
+{
+  "about": "The tensions the batched model comparison proposed in fixtures/maple-house/runs/demo-tape/run.json, as text pairs, before its tension stage was re-recorded with this table.",
+  "p": 0.9,
+  "pairs": [
+    {
+      "new": "Any single guest may stay no more than two consecutive nights within any seven-day period.",
+      "old": "Each member is fully responsible for the conduct of their guests for the entire duration of the visit.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Whenever a guest is in the shared common areas, the hosting member must accompany them.",
+      "old": "Quiet hours are observed every night from 11:00 PM until 7:00 AM the following morning.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The kitchen must be cleaned by whoever used it immediately after finishing cooking or eating, which includes washing every dish used, wiping down the counters and stovetop, and taking out the trash when the bin is full.",
+      "old": "Leaving dirty dishes in the sink overnight is never permitted.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Members may host overnight guests in their own private rooms.",
+      "old": "Overnight guests are not permitted in the house at any time for any number of nights or in any bedroom; daytime visitors must leave by 10:00 PM.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Any single guest may stay no more than two consecutive nights within any seven-day period.",
+      "old": "The two marked spaces at the far end of the driveway are reserved for visitor and guest parking, which may be used overnight without a permit.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Quiet hours are observed every night from 11:00 PM until 7:00 AM the following morning.",
+      "old": "Quiet hours begin at 10:00 PM on Sunday through Thursday nights and end at 7:00 AM.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The kitchen must be cleaned by whoever used it immediately after finishing cooking or eating, which includes washing every dish used, wiping down the counters and stovetop, and taking out the trash when the bin is full.",
+      "old": "The member who cooks the shared house dinner is excused from cleaning the kitchen on that night.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Every overnight guest must be signed into the guest logbook kept by the front door with their name and stay dates before their first night.",
+      "old": "Overnight guests are not permitted in the house at any time for any number of nights or in any bedroom; daytime visitors must leave by 10:00 PM.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The two marked spaces at the far end of the driveway are reserved for visitor and guest parking, which may be used overnight without a permit.",
+      "old": "Overnight guests are not permitted in the house at any time for any number of nights or in any bedroom; daytime visitors must leave by 10:00 PM.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "No member may keep a pet of any kind in the house, except for fish kept in a tank no larger than twenty gallons.",
+      "old": "The house allows one cat to be adopted and cared for collectively by the members.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Smoking of any kind is forbidden everywhere inside the house, including private bedrooms.",
+      "old": "Smoking is permitted outdoors on the back porch only if the smoker uses the sand bucket and sits at least ten feet away from any open window.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "Each member must ensure that their visitors refrain from smoking indoors during visits.",
+      "old": "Smoking is permitted outdoors on the back porch only if the smoker uses the sand bucket and sits at least ten feet away from any open window.",
+      "relation": "conflicts"
+    }
+  ]
+}

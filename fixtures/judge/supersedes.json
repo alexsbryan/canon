@@ -1,5 +1,5 @@
 {
- "about": "Four supersedes from svrngs's ruling record (.canon/acts.jsonl at b5d251912), texts copied here so no test reads that path. `rules` are the replaced rules and twelve other live rules from the same record; `supersedes` pair each replaced rule with the text that replaced it. The recorded judge (fake-judge) answers `changes` for each such pair, as Clef-Flash did in the 2026-12-12 replay (svrn-docs canon-conflict-check), and `unrelated` for every other pair. That replay kept P(conflicts), not the choice's probability, so `p` is set here, not recorded.",
+ "about": "Four supersedes from svrngs's ruling record (.canon/acts.jsonl at b5d251912), texts copied here so no test reads that path. `rules` are the replaced rules and twelve other live rules from the same record; `pairs` pair each replaced rule with the text that replaced it. The recorded judge (fake-judge) answers `changes` for each such pair, as Clef-Flash did in the 2026-12-12 replay (svrn-docs canon-conflict-check), and `unrelated` for every other pair. That replay kept P(conflicts), not the choice's probability, so `p` is set here, not recorded.",
  "p": 0.9,
  "rules": [
   "When a page confuses someone, fix it with fewer, plainer words, never more: a heading that carries the meaning beats an added note, the outcome a person cares about beats the route taken (which stays in the debug trace), and no internal vocabulary reaches the page.",
@@ -19,25 +19,29 @@
   "A guard ships with its remedy: before a check refuses work or hands it to a person, it tries what would clear it, and it counts what it guards against (no progress), not a proxy for it (elapsed time).",
   "Before deciding who calls whom, write down what each component owns about itself — its data, its lifetime, its recovery."
  ],
- "supersedes": [
+ "pairs": [
   {
    "old": "When a page confuses someone, fix it with fewer, plainer words, never more: a heading that carries the meaning beats an added note, the outcome a person cares about beats the route taken (which stays in the debug trace), and no internal vocabulary reaches the page.",
    "new": "When a page confuses someone, fix it with fewer words, not more: names, badges and states over sentences (a Group badge beside a group name, On/Off beside a setting), a heading that carries the meaning over an added note, the outcome a person cares about over the route taken (which stays in the debug trace), and no internal vocabulary. Some UI flourish, such as badges, is welcome where it buys information density.",
+   "relation": "changes",
    "from": "can-c01cdb5e12ff -> can-ee0b60ac0f13"
   },
   {
    "old": "After an invitation ends, its address still lets a person ask to join for 7 days: they give a name, and the person who made the invitation, and only they, lets them in or not from a section of the group's page shown only while someone waits. No IP location is shown; the asker and the inviter match a short code instead. The ended page names the inviter and the group and says when it ended.",
    "new": "After an invitation ends, its address still lets a person ask to join for a window that is a named default (7 days), never a literal in code: they give a name, and the person who made the invitation, and only they, lets them in or not from a section of the group's page shown only while someone waits. No IP location is shown; the asker and the inviter match a short code instead. The join server holds nothing more than it does today, and the ended page does not name the inviter or the group. Every number in the feature is a default a person can change.",
+   "relation": "changes",
    "from": "can-daed0dcceeb6 -> can-9a1f734da290"
   },
   {
    "old": "Many people watching one lend share its bytes among themselves: a viewer's computer holds the copy it fetched while the lend lets it in, hands pieces only to others the lend lets in, and deletes it when the lend ends for it (the evening ends, it is removed, or the lender stops). The lender sends about one copy into the group, not one per viewer.",
    "new": "Many people reading the same large, unchanging answer from one lend share its bytes among themselves, whatever the app: a reader's computer holds the copy it fetched while the lend lets it in, hands pieces only to others the lend lets in, and deletes it when the lend stops letting it in (it is removed, the lender stops, the lend ends). The lender sends about one copy into the group, not one per reader. What qualifies is decided by the answer's shape, never by app kind.",
+   "relation": "changes",
    "from": "can-9ff0b1068833 -> can-48a7dce79304"
   },
   {
    "old": "Ask to join is built as svrn-docs ASK_TO_JOIN.md section 0 says, with two additions: after Let in the asker's page carries on by itself, with no terminal step, and its defaults (the days to ask, asks at once) are changed on the home page. The size budget may rise for it by up to 40 JavaScript lines and 105 lines of other code, landed at the measured count; lines beyond that, such as for carrying on by itself, are asked for with their count first.",
    "new": "Ask to join is built as svrn-docs ASK_TO_JOIN.md section 0 says, with two additions: after Let in the asker's page carries on by itself, with no terminal step, and its defaults (the days to ask, asks at once) are changed on the home page. Let in completes the asker's join itself. The size budget rises for it at the measured count after an economizing pass, about +208 lines of other code and +93 JavaScript.",
+   "relation": "changes",
    "from": "can-320cab0874a7 -> can-2d073cf917dd"
   }
  ]

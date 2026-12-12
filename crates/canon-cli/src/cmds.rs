@@ -485,20 +485,20 @@ pub fn add(args: &[String]) -> i32 {
     if let Some(like) = crate::similar::nearest(&st, text) {
         eprintln!(
             "warning: this looks like {} ({}): {}",
-            like.rule.id(),
+            like.id,
             like.status,
-            crate::explain::one_line(like.rule.text())
+            crate::explain::one_line(like.text)
         );
         if like.status == "proposed" {
             eprintln!(
                 "  if it is the same decision, approve or object to that one; if it changes it, \
                  `canon amend {}`",
-                like.rule.id()
+                like.id
             );
         } else {
             eprintln!(
                 "  if it changes it, `canon amend {}`; if it is the same, do not add a second",
-                like.rule.id()
+                like.id
             );
         }
     }
@@ -940,7 +940,7 @@ pub fn supersede(args: &[String]) -> i32 {
     println!("{}  {}", act.id, pos[1]);
     println!("  replaces {old}");
     report_status(&d, &act.id);
-    crate::judge::after_write(&d, &act.id, &[&old]);
+    crate::judge::after_write(&d, &act.id, &[old.as_str()]);
     0
 }
 

@@ -16,7 +16,7 @@
 //! support: read each rule and its citation    2 x ceil(N/10) completions
 //! reduce: group duplicates                    1 completion
 //! accept one at a time                        no model
-//! tensions over what was accepted             1 completion
+//! tensions: each rule against its nearest      1 judge spawn
 //! ```
 //!
 //! Two invariants are structural rather than remembered.
@@ -60,7 +60,6 @@ use crate::seen::{Seen, Why};
 use crate::sources::{self, Gathered, Source};
 use crate::store;
 use crate::subject;
-use crate::tensions;
 
 /// Target chunk size in characters. Big enough that a rule and its rationale
 /// stay together; small enough that a quote can be checked against it and
@@ -323,21 +322,14 @@ pub struct DraftRun<Q = Quote> {
     pub kept: Vec<usize>,
     /// Tensions proposed over `kept`, in `kept` positions.
     pub tensions: Vec<RunTension>,
-    /// How many comparison passes the run attempted.
+    /// How many pairs the judge was asked about.
     #[serde(default)]
-    pub tension_passes: usize,
-    /// Passes that produced no answer, each naming itself and why. A tension
-    /// count taken from a run with entries here is a count over a FRACTION of
-    /// the pairs, and a reader who cannot see that is being misled (§18.3).
+    pub tension_pairs: usize,
+    /// Pairs the judge gave no usable answer for, each naming itself and why,
+    /// or why it was not asked. A tension count from a run with entries here
+    /// is a count over a FRACTION of the pairs (§18.3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub tension_passes_unread: Vec<String>,
-    /// The comparison schedule this run used: how many passes, how many
-    /// commitments in one, and how many times every pair was weighed. A
-    /// recall number is a number ABOUT a schedule, and two runs on different
-    /// schedules are not comparable — so the schedule travels with the
-    /// number rather than living in whoever ran it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tension_schedule: Option<tensions::Schedule>,
+    pub tension_unjudged: Vec<String>,
     /// Passages skipped because this canon had already read them.
     ///
     /// A count taken from a run with this set is a count over what was NEW,
@@ -435,9 +427,8 @@ impl DraftRun<String> {
             duplicates,
             kept,
             tensions,
-            tension_passes,
-            tension_passes_unread,
-            tension_schedule,
+            tension_pairs,
+            tension_unjudged,
             already_read,
             capped,
             failed,
@@ -490,9 +481,8 @@ impl DraftRun<String> {
             duplicates,
             kept,
             tensions,
-            tension_passes,
-            tension_passes_unread,
-            tension_schedule,
+            tension_pairs,
+            tension_unjudged,
             already_read,
             capped,
             failed,
@@ -650,6 +640,43 @@ fn clear_checkpoint(dir: &Path, run: &DraftRun) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => eprintln!("WARNING: {} could not be removed: {e}", path.display()),
     }
+}
+
+/// The judge over the kept candidates that bear (two open questions do not
+/// contradict each other, nor does a silence): each against its nearest, in
+/// one spawn. Tensions in `kept` positions, the pairs asked, and what went
+/// unjudged.
+pub fn judged<Q>(
+    command: Option<&str>,
+    candidates: &[Candidate<Q>],
+    kept: &[usize],
+) -> (Vec<RunTension>, usize, Vec<String>) {
+    let Some(command) = command else {
+        return (Vec::new(), 0, vec![crate::judge::UNSET.to_string()]);
+    };
+    let ids: Vec<String> = (0..kept.len()).map(|p| p.to_string()).collect();
+    let rules: Vec<crate::similar::Rule> = (kept.iter().zip(&ids))
+        .filter(|(i, _)| candidates[**i].kind.bears())
+        .map(|(i, id)| crate::similar::Rule {
+            id,
+            text: &candidates[*i].text,
+            area: None,
+            status: "proposed",
+        })
+        .collect();
+    let report = crate::judge::sweep(&rules, &rules, &[], |_, _| false, command);
+    let at = |r: &crate::similar::Rule| r.id.parse().expect("ids are kept positions");
+    let found = (report.flags.iter())
+        .map(|f| RunTension {
+            a: at(&f.new),
+            b: at(&f.old),
+            reason: format!("the judge: this {} that (p {:.2})", f.relation.gloss(), f.p),
+        })
+        .collect();
+    let unjudged = (report.unjudged.iter())
+        .map(|(n, o, why)| format!("{} against {}: {why}", n.id, o.id))
+        .collect();
+    (found, report.asked.len(), unjudged)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2107,9 +2134,8 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
         duplicates: Vec::new(),
         kept: Vec::new(),
         tensions: Vec::new(),
-        tension_passes: 0,
-        tension_passes_unread: Vec::new(),
-        tension_schedule: None,
+        tension_pairs: 0,
+        tension_unjudged: Vec::new(),
         failed: None,
         stopped_after: None,
         checkpoint: None,
@@ -2171,39 +2197,16 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
         eprintln!("{} duplicate group(s) folded", groups.len());
     }
 
-    // Tensions compare RULES. Two open questions do not contradict each
-    // other, and a silence contradicts nothing by construction — it is the
-    // absence of a rule, held on purpose.
-    let kept_texts: Vec<&str> = kept
-        .iter()
-        .filter(|i| candidates[**i].kind.bears())
-        .map(|i| candidates[*i].text.as_str())
-        .collect();
-    // In a dry run nothing is accepted, so tensions runs over every surviving
-    // candidate — that is what the bar scores. In a real run it runs over what
-    // the person accepted, below.
-    let compared = if r.dry_run {
-        match tensions::detect_over(&r.client, &kept_texts) {
-            Ok(v) => v,
-            Err(e) => return abandon(r.dir, &mut artifact, "tensions", e, &r.client),
-        }
-    } else {
-        tensions::Compared::default()
-    };
-    let run_tensions: Vec<RunTension> = compared
-        .pairs
-        .into_iter()
-        .map(|p| RunTension {
-            a: p.a,
-            b: p.b,
-            reason: p.reason,
-        })
-        .collect();
-
-    artifact.tensions = run_tensions;
-    artifact.tension_passes = compared.passes;
-    artifact.tension_passes_unread = compared.unread;
-    artifact.tension_schedule = Some(compared.schedule);
+    // In a dry run nothing is accepted, so the judge reads every surviving
+    // candidate — that is what the bar scores. In a real run it reads what the
+    // person accepted, below.
+    if r.dry_run {
+        let command = crate::judge::configured(r.dir);
+        let (found, pairs, unjudged) = judged(command.as_deref(), &candidates, &kept);
+        artifact.tensions = found;
+        artifact.tension_pairs = pairs;
+        artifact.tension_unjudged = unjudged;
+    }
     artifact.tape = r.client.tape();
     let path = or_fail!(persist(r.dir, &artifact));
     clear_checkpoint(r.dir, &artifact);
@@ -2235,6 +2238,10 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
                 n(Kind::Record),
                 artifact.tensions.len()
             );
+            // Zero tensions from a judge that never answered is not zero.
+            for why in &artifact.tension_unjudged {
+                println!("tensions {why}");
+            }
             println!("run recorded at {}", path.display());
         }
         return 0;
@@ -2259,29 +2266,10 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
     let Ok(canon) = store::read(r.dir).map(|l| l.derive()) else {
         return 0;
     };
-    let fresh: Vec<&canon_core::Commitment> = canon
-        .active()
-        .filter(|c| accepted.contains(c.id()))
-        .collect();
-    if fresh.len() < 2 {
-        return 0;
-    }
     // What canon already says about what was just accepted, asked of the
     // judge as `canon conflicts` asks it.
-    let Some(command) = crate::judge::configured(r.dir) else {
-        eprintln!("not checked against the rest of the canon: no judge configured (canon config set judge \"<command>\")");
-        return 0;
-    };
-    let (flags, text, unjudged) = crate::judge::sweep(&canon, &fresh, &command);
-    if !flags.is_empty() {
-        println!("\nYou already disagree with yourself:\n");
-    }
-    print!("{text}");
-    if unjudged {
-        3
-    } else {
-        0
-    }
+    let fresh: Vec<&canon_core::ActId> = accepted.iter().collect();
+    crate::judge::check(r.dir, &canon, Some(&fresh), false)
 }
 
 /// The extra context must come from the same recorded chunk as the quotation.
