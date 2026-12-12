@@ -277,13 +277,9 @@ pub fn gather(root: &Path, into: &mut Gathered, include_ignored: bool) -> Result
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_else(|| root.to_string_lossy().to_string());
     // No size cap and no structure test: the person named this file.
-    match read_one(root, &name, None) {
-        Ok(s) => {
-            into.take(s);
-            Ok(())
-        }
-        Err(why) => Err(format!("{}: {why}", root.display())),
-    }
+    let s = read_one(root, &name, None).map_err(|why| format!("{}: {why}", root.display()))?;
+    into.take(s);
+    Ok(())
 }
 
 /// Walk a tree, reading what is writing and reporting what is not.
@@ -324,16 +320,12 @@ fn walk(root: &Path, into: &mut Gathered, include_ignored: bool) {
     let mut ignored_dirs: Vec<PathBuf> = Vec::new();
 
     for entry in walker {
-        let entry = match entry {
-            Ok(e) => e,
-            // One unreadable directory used to end the walk and return zero
-            // sources: a single `chmod 000` folder anywhere under
-            // `~/Documents` failed the whole ingest. It is one skip now, and
-            // the walk goes on.
-            Err(_) => {
-                into.skip("in a folder that could not be read");
-                continue;
-            }
+        // One unreadable directory used to end the walk and return zero
+        // sources: a single `chmod 000` folder anywhere under `~/Documents`
+        // failed the whole ingest. It is one skip now, and the walk goes on.
+        let Ok(entry) = entry else {
+            into.skip("in a folder that could not be read");
+            continue;
         };
         let Some(kind) = entry.file_type() else {
             continue;
@@ -400,12 +392,9 @@ fn walk(root: &Path, into: &mut Gathered, include_ignored: bool) {
 /// `~/.aws` is not.
 fn resolved(path: &Path, root_abs: Option<&Path>) -> Option<PathBuf> {
     let target = path.canonicalize().ok()?;
-    match root_abs {
-        // No canonical root to compare against means no way to prove the
-        // target is inside it, and an unprovable containment is a no.
-        Some(base) => target.starts_with(base).then_some(target),
-        None => None,
-    }
+    // No canonical root to compare against means no way to prove the target
+    // is inside it, and an unprovable containment is a no.
+    root_abs.and_then(|base| target.starts_with(base).then_some(target))
 }
 
 /// Read a file, or say why it was passed over.
@@ -430,28 +419,22 @@ fn read_one(path: &Path, name: &str, limit: Option<u64>) -> Result<Source, Strin
     // Chat is sniffed from the content, so an export named `#general.txt`
     // reads as chat and a `.json` full of minutes does not have to be.
     let head = text.trim_start();
+    let mut chat = None;
     if head.starts_with('{') || head.starts_with('[') {
-        if let Some((rendered, line_times)) = render_chat_timed(&text) {
-            return Ok(Source {
-                name: name.to_string(),
-                text: rendered,
-                path: Some(path.to_path_buf()),
-                said_at: None,
-                line_times,
-            });
-        }
+        chat = render_chat_timed(&text);
         // Structured data that holds no conversation is machine output, and
         // reading it as prose produces commitments cited to dependency names.
-        if limit.is_some() && serde_json::from_str::<Value>(&text).is_ok() {
+        if chat.is_none() && limit.is_some() && serde_json::from_str::<Value>(&text).is_ok() {
             return Err("structured data, not a chat export".to_string());
         }
     }
+    let (text, line_times) = chat.unwrap_or((text, Vec::new()));
     Ok(Source {
         name: name.to_string(),
         text,
         path: Some(path.to_path_buf()),
         said_at: None,
-        line_times: Vec::new(),
+        line_times,
     })
 }
 
@@ -555,10 +538,8 @@ pub fn render_chat(raw: &str) -> Option<String> {
 /// Keep timestamps alongside rendered lines; they do not enter the quoted
 /// passage or change the measured extraction prompt.
 pub fn render_chat_timed(raw: &str) -> Option<(String, Vec<Option<i64>>)> {
+    // Never empty: `parse_chat` answers `None` for a file with no messages.
     let messages = parse_chat(raw)?;
-    if messages.is_empty() {
-        return None;
-    }
     let mut out = String::new();
     let mut line_times = Vec::new();
     let mut since_break = 0usize;
