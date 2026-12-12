@@ -835,24 +835,15 @@ fn positions_on(canon: &Canon, about: &str) -> Vec<Value> {
         .iter()
         .filter(|p| p.about == about)
         .map(|p| {
-            let mut o = Map::new();
-            match &p.position.source {
-                Source::Commitment(id) => {
-                    o.insert("citing".into(), json!(id.to_string()));
-                }
-                Source::Actor(a) => {
-                    o.insert("actor".into(), json!(a));
-                }
-            }
-            o.insert(
-                "pull".into(),
-                json!(match p.position.pull {
-                    Pull::Toward => "toward",
-                    Pull::Against => "against",
-                }),
-            );
-            o.insert("because".into(), json!(p.position.because));
-            Value::Object(o)
+            let (key, who) = match &p.position.source {
+                Source::Commitment(id) => ("citing", id.to_string()),
+                Source::Actor(a) => ("actor", a.to_string()),
+            };
+            let pull = match p.position.pull {
+                Pull::Toward => "toward",
+                Pull::Against => "against",
+            };
+            json!({ key: who, "pull": pull, "because": p.position.because })
         })
         .collect()
 }
@@ -1028,6 +1019,11 @@ fn derive_scenario(canon: &Canon, now: i64, last: i64) -> (String, usize) {
     (lines.join("\n") + "\n", checks)
 }
 
+/// A file named on the command line, or the refusal that names it.
+fn read_file(p: &str) -> Result<String, String> {
+    std::fs::read_to_string(p).map_err(|e| format!("reading {p}: {e}"))
+}
+
 pub fn run(args: &[String]) -> i32 {
     let pos = positionals(args);
     // **No directory means this canon, here.** The everyday form of this verb
@@ -1036,16 +1032,11 @@ pub fn run(args: &[String]) -> i32 {
     // never ask, and the answer is the most useful thing this tool computes.
     let dir = match pos.first() {
         Some(d) => std::path::PathBuf::from(d),
-        None => match crate::cmds::dir() {
-            Ok(d) => d,
-            Err(e) => {
-                return fail(format!(
-                    "{e}\n       usage: canon replay [<dir>] [--rulings <rule>] [--brief] \
-                     [--scenario <file>] [--write-scenario <file>]\n       \
-                     with no directory it replays the canon you are standing in"
-                ))
-            }
-        },
+        None => or_fail!(crate::cmds::dir().map_err(|e| format!(
+            "{e}\n       usage: canon replay [<dir>] [--rulings <rule>] [--brief] \
+             [--scenario <file>] [--write-scenario <file>]\n       \
+             with no directory it replays the canon you are standing in"
+        ))),
     };
     let dir = dir.as_path();
     let read = |name: &str| {
@@ -1058,10 +1049,7 @@ pub fn run(args: &[String]) -> i32 {
     // sitting beside the acts, or — the case that decides whether anyone
     // ever runs this — one derived from the record itself.
     let (scenario, derived) = match flag(args, "--scenario") {
-        Some(p) => match std::fs::read_to_string(p) {
-            Ok(s) => (s, None),
-            Err(e) => return fail(format!("reading {p}: {e}")),
-        },
+        Some(p) => (or_fail!(read_file(p)), None),
         None => match read("scenario.jsonl") {
             Ok(s) => (s, None),
             Err(_) => {
@@ -1129,30 +1117,28 @@ pub fn run(args: &[String]) -> i32 {
     };
     let counterfactual = match &forced_name {
         None => None,
-        Some(name) => match run_scenario(&seed, &scenario, None, None) {
-            Err(e) => return fail(e),
-            Ok(adopted) => {
-                let rows = diverge(&adopted, &replay);
-                // Decisions, not steps. `who` and `state` answer questions
-                // and decide nothing, so counting them would put a
-                // reassuring denominator under a real number. A `status`
-                // step is a decision only when a ratification rule is
-                // being weighed.
-                let decisions = adopted
-                    .steps
-                    .iter()
-                    .filter(|s| {
-                        (forced.is_some() && s.result.get("authority").is_some())
-                            || (forced_ratify.is_some() && s.result.get("status").is_some())
-                    })
-                    .count();
-                Some(if has(args, "--brief") {
-                    render_divergence_brief(&rows, name, decisions)
-                } else {
-                    render_divergence(&rows, name, decisions)
+        Some(name) => {
+            let adopted = or_fail!(run_scenario(&seed, &scenario, None, None));
+            let rows = diverge(&adopted, &replay);
+            // Decisions, not steps. `who` and `state` answer questions
+            // and decide nothing, so counting them would put a
+            // reassuring denominator under a real number. A `status`
+            // step is a decision only when a ratification rule is
+            // being weighed.
+            let decisions = adopted
+                .steps
+                .iter()
+                .filter(|s| {
+                    (forced.is_some() && s.result.get("authority").is_some())
+                        || (forced_ratify.is_some() && s.result.get("status").is_some())
                 })
-            }
-        },
+                .count();
+            Some(if has(args, "--brief") {
+                render_divergence_brief(&rows, name, decisions)
+            } else {
+                render_divergence(&rows, name, decisions)
+            })
+        }
     };
 
     // `--out` materialises the fixture as a real canon. The seed dialect is a
@@ -1225,10 +1211,7 @@ pub fn run(args: &[String]) -> i32 {
     // fixture directory can then carry more than one scenario.
     let expect = flag(args, "--expect");
     let raw = match expect {
-        Some(p) => match std::fs::read_to_string(p) {
-            Ok(s) => Ok(s),
-            Err(e) => return fail(format!("reading {p}: {e}")),
-        },
+        Some(p) => Ok(or_fail!(read_file(p))),
         None => read("expected.json"),
     };
     let Ok(raw) = raw else {
@@ -1258,13 +1241,9 @@ pub fn run(args: &[String]) -> i32 {
     let bad = compare(&replay, &expected);
     // A named file is a bar somebody wrote for this scenario, so a name in
     // it that matches no step is a typo, and a typo silently asserts nothing.
-    let strays: Vec<&String> = match expect {
-        Some(_) => expected
-            .keys()
-            .filter(|name| !replay.steps.iter().any(|s| &s.name == *name))
-            .collect(),
-        None => Vec::new(),
-    };
+    let strays: Vec<&String> = (expected.keys())
+        .filter(|name| expect.is_some() && !replay.steps.iter().any(|s| &s.name == *name))
+        .collect();
     for name in &strays {
         eprintln!("{name}: expected, and no step in the scenario has that name");
     }
