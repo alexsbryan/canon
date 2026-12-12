@@ -1744,67 +1744,69 @@ const JUDGED_RUNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Re-record the tension stage of the fixture runs with a recorded judge,
-/// leaving every other stage as it was recorded.
+/// The recorded judge and embed commands for a fixture run.
+fn recorded(name: &str) -> (String, String) {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/judge");
+    let at = |f: &str| fixtures.join(f).display().to_string();
+    (
+        format!(
+            "python3 {} {}",
+            at("fake-judge"),
+            at(&format!("draft/{name}.json"))
+        ),
+        format!(
+            "python3 {} {}",
+            at("fake-embed"),
+            at(&format!("draft/{name}.vectors.json"))
+        ),
+    )
+}
+
+/// A canon directory configured with a fixture run's recorded judge and vectors.
+fn configured_for(name: &str) -> std::path::PathBuf {
+    let dir = scratch(&format!("canon-recorded-{name}"));
+    let (judge, embed) = recorded(name);
+    crate::config::Config::write(&dir, crate::config::Key::Judge, &judge).unwrap();
+    crate::config::Config::write(&dir, crate::config::Key::Embed, &embed).unwrap();
+    dir
+}
+
+/// Re-record the tension stage of the fixture runs with a recorded judge and
+/// recorded vectors, leaving every other stage as it was recorded.
 ///
 /// The judge is `fixtures/judge/fake-judge` over `fixtures/judge/draft/<run>`:
 /// `conflicts` for each pair the run's batched model comparison proposed,
-/// `unrelated` for any other. A table is written once, from the run as the
-/// model left it, and read thereafter, so a second re-record changes nothing.
-/// What the re-recorded run then holds is that model's verdicts on the pairs
-/// the shortlist reaches, so the bar scores the shortlist's reach under them.
+/// `unrelated` for any other. The vectors are Qwen3-Embedding-0.6B's, as int8
+/// (scripts/record-vectors.py), read by `fixtures/judge/fake-embed`. What the
+/// re-recorded run then holds is that model's verdicts on the pairs the
+/// shortlist reaches, so the bar scores the shortlist's reach under them.
 #[test]
 #[ignore = "rewrites fixture runs: cargo test --bin canon rerecord_judged_runs -- --ignored"]
 fn rerecord_judged_runs() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
     for (run_path, name) in JUDGED_RUNS {
         let path = fixtures.join(run_path);
-        let raw = std::fs::read_to_string(&path).unwrap();
-        let mut run: DraftRun<String> = serde_json::from_str(&raw).unwrap();
-        let table = fixtures.join(format!("judge/draft/{name}.json"));
-        if !table.exists() {
-            // The batched stage numbered the BEARING kept candidates.
-            let texts: Vec<&str> = (run.kept.iter())
-                .filter(|i| run.candidates[**i].kind.bears())
-                .map(|i| run.candidates[*i].text.as_str())
-                .collect();
-            let pairs: Vec<_> = (run.tensions.iter())
-                .map(|t| json!({"new": texts[t.a], "old": texts[t.b], "relation": "conflicts"}))
-                .collect();
-            let about = format!(
-                "The tensions the batched model comparison proposed in fixtures/{run_path}, \
-                 as text pairs, before its tension stage was re-recorded with this table."
-            );
-            let body = json!({"about": about, "p": 0.9, "pairs": pairs});
-            std::fs::create_dir_all(table.parent().unwrap()).unwrap();
-            std::fs::write(&table, serde_json::to_string_pretty(&body).unwrap() + "\n").unwrap();
-        }
-        let judge = format!(
-            "python3 {} {}",
-            fixtures.join("judge/fake-judge").display(),
-            table.display()
-        );
-        let (found, pairs, unjudged) = judged(Some(&judge), &run.candidates, &run.kept);
+        let mut run: DraftRun<String> =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let dir = configured_for(name);
+        let (found, pairs, unjudged) = judged(&dir, &run.candidates, &run.kept);
         assert!(unjudged.is_empty(), "{name}: {unjudged:?}");
         (run.tensions, run.tension_pairs, run.tension_unjudged) = (found, pairs, unjudged);
-        run.tape.retain(|e| e.stage != "tensions");
         std::fs::write(&path, serde_json::to_string_pretty(&run).unwrap()).unwrap();
     }
 }
 
-/// How many of the batched model's tensions (the `conflicts` rows of each
-/// fixtures/judge/draft table) a sweep's shortlist reaches at each K, and how
-/// many pairs that K sends the judge. No model; prints the curve that
-/// `similar::K_SWEEP` is chosen from.
+/// Of the batched model's tensions (each fixtures/judge/draft table), how many
+/// a sweep's shortlist reaches at K, by words, by meaning alone (the recorded
+/// vectors), and by both as shipped. Pinned, so the curve `similar::K_SWEEP`
+/// is chosen from stays the one the fixtures give.
 #[test]
-#[ignore = "prints a measurement: cargo test --bin canon shortlist_reach -- --ignored --nocapture"]
-fn shortlist_reach_by_k() {
+fn the_shortlist_reaches_what_the_recall_table_says() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let mut table = String::new();
     for (run_path, name) in JUDGED_RUNS {
         let raw = std::fs::read_to_string(fixtures.join(run_path)).unwrap();
         let run: DraftRun<String> = serde_json::from_str(&raw).unwrap();
-        let table = std::fs::read_to_string(fixtures.join(format!("judge/draft/{name}.json")));
-        let table: serde_json::Value = serde_json::from_str(&table.unwrap()).unwrap();
         let ids: Vec<String> = (0..run.kept.len()).map(|p| p.to_string()).collect();
         let rules: Vec<crate::similar::Rule> = (run.kept.iter().zip(&ids))
             .filter(|(i, _)| run.candidates[**i].kind.bears())
@@ -1813,20 +1815,68 @@ fn shortlist_reach_by_k() {
                 text: &run.candidates[*i].text,
                 area: None,
                 status: "proposed",
+                principle: false,
             })
             .collect();
-        let old: Vec<(&str, &str)> = (table["pairs"].as_array().unwrap().iter())
+        let raw = std::fs::read_to_string(fixtures.join(format!("judge/draft/{name}.json")));
+        let old: serde_json::Value = serde_json::from_str(&raw.unwrap()).unwrap();
+        let old: Vec<(&str, &str)> = (old["pairs"].as_array().unwrap().iter())
             .map(|p| (p["new"].as_str().unwrap(), p["old"].as_str().unwrap()))
             .collect();
-        print!("{name}: {} rules, {} old pairs;", rules.len(), old.len());
-        for k in [5, 10, 20, 40] {
-            let (pairs, _) = crate::similar::shortlist(&rules, &rules, k, &[], |_, _| false);
-            let texts: std::collections::BTreeSet<(&str, &str)> = (pairs.iter())
-                .flat_map(|(n, o)| [(n.text, o.text), (o.text, n.text)])
+        let silence = std::time::Duration::from_secs(60);
+        let meaning = crate::judge::embed(&recorded(name).1, &rules, silence).unwrap();
+        let reached = |pairs: Vec<(usize, usize)>| {
+            let texts: std::collections::BTreeSet<(&str, &str)> = (pairs.into_iter())
+                .flat_map(|(a, b)| {
+                    [
+                        (rules[a].text, rules[b].text),
+                        (rules[b].text, rules[a].text),
+                    ]
+                })
                 .collect();
-            let reached = old.iter().filter(|p| texts.contains(*p)).count();
-            print!("  K={k}: {reached} reached, {} pairs", pairs.len());
+            old.iter().filter(|p| texts.contains(*p)).count()
+        };
+        let at = |id: &str| rules.iter().position(|r| r.id == id).unwrap();
+        for k in [5, 10, 20] {
+            let shipped = |m| {
+                let (pairs, _) = crate::similar::shortlist(&rules, &rules, k, &[], |_, _| false, m);
+                pairs
+                    .iter()
+                    .map(|(a, b)| (at(a.id), at(b.id)))
+                    .collect::<Vec<_>>()
+            };
+            let meant = (0..rules.len())
+                .flat_map(|i| {
+                    let near = crate::similar::by_meaning(&meaning, i);
+                    near.into_iter()
+                        .filter(move |j| *j != i)
+                        .take(k)
+                        .map(move |j| (i, j))
+                })
+                .collect();
+            let union = shipped(Some(&meaning));
+            table.push_str(&format!(
+                "{name} K={k}: words {}, meaning {}, both {} of {} at {} pairs\n",
+                reached(shipped(None)),
+                reached(meant),
+                reached(union.clone()),
+                old.len(),
+                union.len()
+            ));
         }
-        println!();
     }
+    println!("{table}");
+    assert_eq!(table, RECALL_TABLE);
 }
+
+const RECALL_TABLE: &str = "\
+maple-house-demo-tape K=5: words 6, meaning 10, both 11 of 12 at 248 pairs
+maple-house-demo-tape K=10: words 9, meaning 11, both 11 of 12 at 442 pairs
+maple-house-demo-tape K=20: words 10, meaning 11, both 11 of 12 at 724 pairs
+founding-pod-27b-sweep K=5: words 67, meaning 86, both 101 of 283 at 1991 pairs
+founding-pod-27b-sweep K=10: words 93, meaning 112, both 130 of 283 at 3997 pairs
+founding-pod-27b-sweep K=20: words 134, meaning 152, both 180 of 283 at 7845 pairs
+founding-qwen-27b K=5: words 11, meaning 12, both 15 of 79 at 2030 pairs
+founding-qwen-27b K=10: words 15, meaning 18, both 21 of 79 at 4112 pairs
+founding-qwen-27b K=20: words 21, meaning 32, both 36 of 79 at 7993 pairs
+";

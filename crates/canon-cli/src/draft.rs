@@ -647,13 +647,10 @@ fn clear_checkpoint(dir: &Path, run: &DraftRun) {
 /// one spawn. Tensions in `kept` positions, the pairs asked, and what went
 /// unjudged.
 pub fn judged<Q>(
-    command: Option<&str>,
+    dir: &Path,
     candidates: &[Candidate<Q>],
     kept: &[usize],
 ) -> (Vec<RunTension>, usize, Vec<String>) {
-    let Some(command) = command else {
-        return (Vec::new(), 0, vec![crate::judge::UNSET.to_string()]);
-    };
     let ids: Vec<String> = (0..kept.len()).map(|p| p.to_string()).collect();
     let rules: Vec<crate::similar::Rule> = (kept.iter().zip(&ids))
         .filter(|(i, _)| candidates[**i].kind.bears())
@@ -662,16 +659,13 @@ pub fn judged<Q>(
             text: &candidates[*i].text,
             area: None,
             status: "proposed",
+            principle: false,
         })
         .collect();
-    let report = crate::judge::sweep(
-        &rules,
-        &rules,
-        crate::similar::K_SWEEP,
-        &[],
-        |_, _| false,
-        command,
-    );
+    let k = crate::similar::K_SWEEP;
+    let Some(report) = crate::judge::sweep(dir, &rules, &rules, k, &[], |_, _| false) else {
+        return (Vec::new(), 0, vec![crate::judge::UNSET.to_string()]);
+    };
     let at = |r: &crate::similar::Rule| r.id.parse().expect("ids are kept positions");
     let found = (report.flags.iter())
         .map(|f| RunTension {
@@ -2208,8 +2202,7 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
     // candidate — that is what the bar scores. In a real run it reads what the
     // person accepted, below.
     if r.dry_run {
-        let command = crate::judge::configured(r.dir);
-        let (found, pairs, unjudged) = judged(command.as_deref(), &candidates, &kept);
+        let (found, pairs, unjudged) = judged(r.dir, &candidates, &kept);
         artifact.tensions = found;
         artifact.tension_pairs = pairs;
         artifact.tension_unjudged = unjudged;

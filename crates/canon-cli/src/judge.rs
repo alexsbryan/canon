@@ -11,6 +11,7 @@
 //! pairs left without an answer could-not-judge, reported, never a pass. `contrib/judge-decision` speaks it for any
 //! decision model.
 
+use std::collections::BTreeMap;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -18,29 +19,42 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 use canon_core::{ActId, Canon};
+use serde::de::DeserializeOwned;
 
 use crate::cmds::or_fail;
-use crate::config::Config;
+use crate::config::{Config, Key};
 use crate::model;
-use crate::similar::{self, Answer, Answered, JudgeError, Pair, Report, Rule};
+use crate::similar::{self, Answered, JudgeError, Pair, Report, Rule};
 
 /// What is printed instead of a verdict when nobody can answer. Never "no
 /// conflicts": that is said only when a judge did answer.
 pub const UNSET: &str = "not checked: no judge configured (canon config set judge \"<command>\")";
 
-/// The configured command, `CANON_JUDGE` first.
-pub fn configured(dir: &Path) -> Option<String> {
-    Config::load(dir)
-        .ok()?
-        .judge
-        .filter(|j| !j.trim().is_empty())
+/// Why a shortlist is by words alone, said every time it is.
+const UNMEANT: &str = "no embed command configured (canon config set embed \"<command>\")";
+
+/// The command configured for `key`, its environment variable first.
+fn configured(dir: &Path, key: Key) -> Option<String> {
+    let cfg = Config::load(dir).ok()?;
+    cfg.get(key)
+        .filter(|c| !c.trim().is_empty())
+        .map(str::to_string)
 }
 
-/// Run the judge once over `pairs`. The command is split on whitespace and
-/// run directly, no shell, as `$PAGER` is in review.rs. It may take as long as
-/// it likes while it keeps answering: only `silence` without a line stops it.
-pub fn ask(command: &str, pairs: &[Pair], silence: Duration) -> Answered {
-    let fail = |e: String| Some(JudgeError(format!("the judge `{command}` {e}")));
+/// Run `who`'s `command` once over `input` and parse its stdout lines as they
+/// come, counting them against `m` as `what`; and why it stopped short, if it
+/// did. The command is split on whitespace and run directly, no shell, as
+/// `$PAGER` is in review.rs. It may take as long as it likes while it keeps
+/// answering: only `silence` without a line stops it.
+fn call<T: DeserializeOwned>(
+    (who, what): (&str, &str),
+    command: &str,
+    input: serde_json::Value,
+    m: usize,
+    silence: Duration,
+) -> (Vec<T>, Option<JudgeError>) {
+    let input = input.to_string();
+    let fail = |e: String| Some(JudgeError(format!("{who} `{command}` {e}")));
     let mut words = command.split_whitespace();
     let spawned = Command::new(words.next().unwrap_or_default())
         .args(words)
@@ -51,8 +65,7 @@ pub fn ask(command: &str, pairs: &[Pair], silence: Duration) -> Answered {
         Ok(c) => c,
         Err(e) => return (Vec::new(), fail(format!("did not start: {e}"))),
     };
-    let input = serde_json::json!({ "pairs": pairs }).to_string();
-    // Written and read on their own threads, so a judge that answers before
+    // Written and read on their own threads, so a command that answers before
     // it has read everything cannot deadlock against canon.
     let mut stdin = child.stdin.take();
     std::thread::spawn(move || stdin.as_mut().map(|s| s.write_all(input.as_bytes())));
@@ -62,34 +75,30 @@ pub fn ask(command: &str, pairs: &[Pair], silence: Duration) -> Answered {
         let lines = stdout.into_iter().flat_map(|o| BufReader::new(o).lines());
         lines.map_while(Result::ok).try_for_each(|l| tx.send(l))
     });
-    let (mut got, m) = (Vec::new(), pairs.len());
+    let mut got = Vec::new();
     let mut quiet = Quiet::new(Instant::now(), silence);
-    crate::term::progress(&format!("0 of {m} pairs judged…"));
+    crate::term::progress(&format!("0 of {m} {what}…"));
     loop {
         match lines.recv_timeout(Duration::from_secs(1)) {
             Ok(line) => {
-                got.extend(serde_json::from_str::<Answer>(&line).ok());
+                got.extend(serde_json::from_str::<T>(&line).ok());
                 // At most a line a second, so a log of a long sweep stays readable.
                 if quiet.since(Instant::now()) >= 1 || got.len() == m {
-                    crate::term::progress(&format!("{} of {m} pairs judged…", got.len()));
+                    crate::term::progress(&format!("{} of {m} {what}…", got.len()));
                 }
                 quiet.heard(Instant::now());
             }
             Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {
                 let now = Instant::now();
+                let (secs, n) = (quiet.since(now), got.len());
                 if quiet.over(now) {
                     let _ = child.kill();
-                    let secs = quiet.since(now);
                     return (got, fail(format!("went silent for {secs}s")));
                 }
                 // A line every five seconds of quiet, so a wait is seen.
-                let secs = quiet.since(now);
                 if secs > 0 && secs.is_multiple_of(5) {
-                    let n = got.len();
-                    crate::term::progress(&format!(
-                        "{n} of {m} pairs judged, {secs}s since the last…"
-                    ));
+                    crate::term::progress(&format!("{n} of {m} {what}, {secs}s since the last…"));
                 }
             }
         }
@@ -99,6 +108,43 @@ pub fn ask(command: &str, pairs: &[Pair], silence: Duration) -> Answered {
         Ok(status) => (got, fail(format!("exited with {status}"))),
         Err(e) => (got, fail(format!("could not be waited on: {e}"))),
     }
+}
+
+/// Ask the judge once about `pairs`.
+pub fn ask(command: &str, pairs: &[Pair], silence: Duration) -> Answered {
+    let input = serde_json::json!({ "pairs": pairs });
+    call(
+        ("the judge", "pairs judged"),
+        command,
+        input,
+        pairs.len(),
+        silence,
+    )
+}
+
+/// Unit vectors for `rules`, in their order, from the embed command: one
+/// `{"id", "vector"}` line per `{"id", "text"}` it was given, or why not.
+pub fn embed(command: &str, rules: &[Rule], silence: Duration) -> Result<Vec<Vec<f32>>, String> {
+    #[derive(serde::Deserialize)]
+    struct Line {
+        id: String,
+        vector: Vec<f32>,
+    }
+    let texts: Vec<_> = (rules.iter())
+        .map(|r| serde_json::json!({ "id": r.id, "text": r.text }))
+        .collect();
+    let input = serde_json::json!({ "texts": texts });
+    let who = ("the embed command", "texts embedded");
+    let (lines, stopped): (Vec<Line>, _) = call(who, command, input, rules.len(), silence);
+    let mut got: BTreeMap<_, _> = lines.into_iter().map(|l| (l.id, l.vector)).collect();
+    let why = |id: &str| {
+        stopped
+            .clone()
+            .map_or(format!("no vector for {id}"), |e| e.0)
+    };
+    (rules.iter())
+        .map(|r| got.remove(r.id).map(similar::unit).ok_or_else(|| why(r.id)))
+        .collect()
 }
 
 /// How long the judge has been quiet, against the longest silence allowed.
@@ -156,17 +202,30 @@ pub fn render(report: &Report) -> String {
 }
 
 /// Judge every rule in `news` against its shortlist among `rules`, in one
-/// spawn of `command`, and say how far it got.
+/// spawn of the judge configured in `dir`, by words and, when an embed
+/// command is configured too, by meaning; and say how far it got. `None`
+/// when no judge is configured.
 pub fn sweep<'a>(
+    dir: &Path,
     rules: &[Rule<'a>],
     news: &[Rule<'a>],
     k: usize,
     skip: &[&str],
     settled: impl Fn(&str, &str) -> bool,
-    command: &str,
-) -> Report<'a> {
+) -> Option<Report<'a>> {
+    let judge = configured(dir, Key::Judge)?;
     let silence = Duration::from_secs(model::READ_TIMEOUT_SECS);
-    let report = similar::relate(rules, news, k, skip, settled, |p| ask(command, p, silence));
+    let meaning = match configured(dir, Key::Embed) {
+        Some(command) => embed(&command, rules, silence),
+        None => Err(UNMEANT.to_string()),
+    };
+    if let Err(why) = &meaning {
+        eprintln!("meaning not used: {why}");
+    }
+    let meaning = meaning.as_deref().ok();
+    let report = similar::relate(rules, news, k, skip, settled, meaning, |p| {
+        ask(&judge, p, silence)
+    });
     let (asked, flags) = (report.asked.len(), report.flags.len());
     let unjudged = report.unjudged.len();
     crate::term::done(&match asked {
@@ -176,7 +235,7 @@ pub fn sweep<'a>(
             n - unjudged
         ),
     });
-    report
+    Some(report)
 }
 
 /// Whether two commitments of `canon` were already ruled on.
@@ -187,9 +246,6 @@ fn settled_in(canon: &Canon) -> impl Fn(&str, &str) -> bool + '_ {
 /// After `add` or `amend` wrote `id`: what canon already says about it, on
 /// stderr so stdout stays the write's. `skip` is the rule an amend replaces.
 pub fn after_write(dir: &Path, id: &ActId, skip: &[&str]) {
-    let Some(command) = configured(dir) else {
-        return eprintln!("{UNSET}");
-    };
     let Ok(canon) = crate::store::read(dir).map(|l| l.derive_at(crate::store::now())) else {
         return;
     };
@@ -197,25 +253,23 @@ pub fn after_write(dir: &Path, id: &ActId, skip: &[&str]) {
     let Some(new) = rules.iter().find(|r| r.id == id.as_str()) else {
         return;
     };
-    let report = sweep(
+    match sweep(
+        dir,
         &rules,
         &[*new],
         similar::K_ADD,
         skip,
         settled_in(&canon),
-        &command,
-    );
-    eprint!("{}", render(&report));
+    ) {
+        Some(report) => eprint!("{}", render(&report)),
+        None => eprintln!("{UNSET}"),
+    }
 }
 
 /// Judge the live rules of `canon` among `ids` (all of them when `None`)
 /// against their shortlists, for `conflicts` and the end of `draft`. Exit 3
 /// when any pair could not be judged, so a partial answer never reads whole.
 pub fn check(dir: &Path, canon: &Canon, ids: Option<&[&ActId]>, json: bool) -> i32 {
-    let Some(command) = configured(dir) else {
-        eprintln!("{UNSET}");
-        return 3;
-    };
     let rules = similar::rules(canon);
     let news: Vec<Rule> = rules
         .iter()
@@ -223,14 +277,10 @@ pub fn check(dir: &Path, canon: &Canon, ids: Option<&[&ActId]>, json: bool) -> i
         .filter(|r| ids.is_none_or(|ids| ids.iter().any(|i| i.as_str() == r.id)))
         .copied()
         .collect();
-    let report = sweep(
-        &rules,
-        &news,
-        similar::K_SWEEP,
-        &[],
-        settled_in(canon),
-        &command,
-    );
+    let Some(report) = sweep(dir, &rules, &news, similar::K_SWEEP, &[], settled_in(canon)) else {
+        eprintln!("{UNSET}");
+        return 3;
+    };
     if json {
         let rows: Vec<_> = (report.flags.iter())
             .map(|f| serde_json::json!({ "a": f.new.id, "b": f.old.id, "relation": f.relation, "p": f.p }))

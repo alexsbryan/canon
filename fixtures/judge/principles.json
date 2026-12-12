@@ -1,0 +1,21 @@
+{
+  "about": "Three rules of fixtures/founding/runs/qwen-27b's draft that share no content word: a principle and two clauses it bears on. Its batched model proposed both pairs; no shortlist by words can reach them.",
+  "p": 0.9,
+  "rules": [
+    "All men are created equal and endowed with unalienable rights to Life, Liberty, and the pursuit of Happiness.",
+    "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+    "The Number for apportionment is determined by adding to the whole Number of free Persons, including those bound to Service for a Term of Years, and excluding Indians not taxed, three fifths of all other Persons."
+  ],
+  "pairs": [
+    {
+      "new": "No Person held to Service or Labour in one State under its Laws who escapes into another shall be discharged from such Service or Labour due to any Law or Regulation therein, but shall be delivered up on Claim of the Party to whom such Service or Labour may be due.",
+      "old": "All men are created equal and endowed with unalienable rights to Life, Liberty, and the pursuit of Happiness.",
+      "relation": "conflicts"
+    },
+    {
+      "new": "The Number for apportionment is determined by adding to the whole Number of free Persons, including those bound to Service for a Term of Years, and excluding Indians not taxed, three fifths of all other Persons.",
+      "old": "All men are created equal and endowed with unalienable rights to Life, Liberty, and the pursuit of Happiness.",
+      "relation": "conflicts"
+    }
+  ]
+}

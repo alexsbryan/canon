@@ -16,11 +16,12 @@ fn fixture() -> PathBuf {
     canon_contract::root().join("fixtures/judge")
 }
 
-/// The judge command: the recorded table, or `crash`.
+/// The judge command: the recorded table, the principles table, or `crash`.
 fn judge(mode: &str) -> String {
     let script = fixture().join("fake-judge");
     let arg = match mode {
         "crash" => "crash".to_string(),
+        "principles" => fixture().join("principles.json").display().to_string(),
         _ => fixture().join("supersedes.json").display().to_string(),
     };
     format!("python3 {} {arg}", script.display())
@@ -38,14 +39,19 @@ fn fresh(name: &str) -> PathBuf {
 
 /// Run one verb; `judge` is CANON_JUDGE, or none at all.
 fn canon(dir: &Path, judge: Option<&str>, args: &[&str]) -> (i32, String) {
+    let env: Vec<_> = judge.map(|j| ("CANON_JUDGE", j)).into_iter().collect();
+    canon_with(dir, &env, args)
+}
+
+/// Run one verb with `env` set, and no judge or embed command unless it names one.
+fn canon_with(dir: &Path, env: &[(&str, &str)], args: &[&str]) -> (i32, String) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_canon"));
     cmd.args(args)
         .env("CANON_DIR", dir)
         .env("CANON_ACTOR", "human:mira")
-        .env_remove("CANON_JUDGE");
-    if let Some(j) = judge {
-        cmd.env("CANON_JUDGE", j);
-    }
+        .env_remove("CANON_JUDGE")
+        .env_remove("CANON_EMBED")
+        .envs(env.iter().copied());
     let out = cmd.output().expect("canon runs");
     let text = format!(
         "{}{}",
@@ -197,8 +203,8 @@ fn conflicts_judges_each_live_pair_once() {
 
 #[test]
 fn the_demo_tape_replays_to_the_tensions_its_recorded_judge_gave() {
-    // The fixture run's tensions were re-recorded with this judge and table
-    // (draft::tests::rerecord_judged_runs); a replay through the shipped path
+    // The fixture run's tensions were re-recorded with this judge, table and
+    // vectors (draft::tests::rerecord_judged_runs); a replay through the shipped path
     // must reach the same pairs, or the recording is not of this code.
     let dir = fresh("replay-tape");
     let root = canon_contract::root().join("fixtures");
@@ -209,8 +215,14 @@ fn the_demo_tape_replays_to_the_tensions_its_recorded_judge_gave() {
         fixture().join("fake-judge").display(),
         table.display()
     );
+    let vectors = root.join("judge/draft/maple-house-demo-tape.vectors.json");
+    let e = format!(
+        "python3 {} {}",
+        fixture().join("fake-embed").display(),
+        vectors.display()
+    );
     let args = ["draft", "--replay", tape.to_str().unwrap(), "--json"];
-    let (code, out) = canon(&dir, Some(&j), &args);
+    let (code, out) = canon_with(&dir, &[("CANON_JUDGE", &j), ("CANON_EMBED", &e)], &args);
     assert_eq!(code, 0, "{out}");
     let pairs = |v: &Value| {
         let rows = v["tensions"].as_array().unwrap().iter();
@@ -232,5 +244,83 @@ fn the_demo_tape_replays_to_the_tensions_its_recorded_judge_gave() {
     assert!(
         out.contains("tensions not checked: no judge configured"),
         "{out}"
+    );
+}
+
+/// A rule ranked principle is judged against every rule, sharing words or
+/// not: the founding draft's equality clause against the fugitive-slave and
+/// three-fifths clauses, which no shortlist by words reaches.
+#[test]
+fn a_principle_is_judged_against_every_rule() {
+    let dir = fresh("principle");
+    let raw = std::fs::read_to_string(fixture().join("principles.json")).unwrap();
+    let table: Value = serde_json::from_str(&raw).unwrap();
+    let [equal, fugitive, fifths] = [0, 1, 2].map(|i| table["rules"][i].as_str().unwrap());
+    let (principle, _) = added(&dir, None, equal);
+    let (clause, _) = added(&dir, None, fugitive);
+    let (_, out) = canon(&dir, Some(&judge("principles")), &["conflicts"]);
+    assert!(
+        out.contains("no near rule"),
+        "words alone reach neither:\n{out}"
+    );
+
+    let (code, out) = canon(&dir, None, &["rank", &principle, "principle"]);
+    assert_eq!(code, 0, "{out}");
+    let (other, out) = added(&dir, Some(&judge("principles")), fifths);
+    assert!(
+        out.contains(&format!("{other} conflicts with it")),
+        "a new rule meets every principle:\n{out}"
+    );
+    let (_, out) = canon(&dir, Some(&judge("principles")), &["conflicts", "--json"]);
+    // stdout's rows come first, the stderr report after them.
+    let rows = serde_json::Deserializer::from_str(&out)
+        .into_iter::<Vec<Value>>()
+        .next();
+    let rows = rows.expect("rows").expect("rows parse");
+    let flagged = |id: &str| {
+        let pair = [id, principle.as_str()];
+        let has = |r: &Value, k: &str| pair.contains(&r[k].as_str().unwrap_or_default());
+        rows.iter().any(|r| has(r, "a") && has(r, "b"))
+    };
+    assert!(
+        flagged(&clause) && flagged(&other),
+        "a sweep meets every principle:\n{out}"
+    );
+}
+
+/// Without vectors for every rule, a shortlist is by words alone and says so;
+/// it is never silently narrower than it was asked to be.
+#[test]
+fn a_shortlist_without_meaning_says_so() {
+    let dir = fresh("meaning");
+    let (three, two) = (
+        "Guests stay at most three nights.",
+        "Guests stay at most two nights.",
+    );
+    added(&dir, None, three);
+    let (_, out) = added(&dir, Some(&judge("table")), two);
+    assert!(
+        out.contains("meaning not used: no embed command configured"),
+        "{out}"
+    );
+
+    let vectors = dir.join("vectors.json");
+    let one = serde_json::json!({ "vectors": { three: "fwA=" } });
+    std::fs::write(&vectors, one.to_string()).unwrap();
+    let embed = format!(
+        "python3 {} {}",
+        fixture().join("fake-embed").display(),
+        vectors.display()
+    );
+    let j = judge("table");
+    let (_, err) = canon_with(
+        &dir,
+        &[("CANON_JUDGE", &j), ("CANON_EMBED", &embed)],
+        &["conflicts"],
+    );
+    assert!(err.contains("meaning not used: no vector for"), "{err}");
+    assert!(
+        err.contains("judged 1 of 1 near pair(s)"),
+        "words still reach:\n{err}"
     );
 }

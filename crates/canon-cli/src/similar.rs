@@ -27,16 +27,17 @@ use serde::{Deserialize, Serialize};
 pub const K_ADD: usize = 5;
 
 /// How many nearby rules each rule of a sweep (`conflicts`, `draft`) is judged
-/// against. Of the batched model's tensions in the fixture runs, the shortlist
-/// reaches (draft::tests::shortlist_reach_by_k), as reached/old at pairs sent:
-///   K   maple-house 46 rules   founding pod-27b 324   founding qwen-27b 330
-///   5     6/12 at  165           67/283 at 1283          11/79 at 1318
-///  10     9/12 at  305           93/283 at 2557          15/79 at 2649
-///  20    10/12 at  544          134/283 at 5098          21/79 at 5251
-///  40    10/12 at  676          156/283 at 9736          30/79 at 9965
-/// 10: most of the house's pairs at about 8 per rule, 5 minutes per 100 rules
-/// at the 2.5 pairs/s measured live. No affordable K reaches most of the
-/// founding pairs: they share too few words, and that needs another signal.
+/// against, by words and again by meaning. Of the batched model's tensions in
+/// the fixture runs, reached by words / meaning / both, at the pairs both send
+/// (draft::tests::the_shortlist_reaches_what_the_recall_table_says):
+///   K   maple-house, 46 rules     founding pod-27b, 324      founding qwen-27b, 330
+///   5    6/10/11 of 12 at 248      67/86/101 of 283 at 1991   11/12/15 of 79 at 2030
+///  10    9/11/11 of 12 at 442      93/112/130 of 283 at 3997  15/18/21 of 79 at 4112
+///  20   10/11/11 of 12 at 724     134/152/180 of 283 at 7845  21/32/36 of 79 at 7993
+/// 10 keeps the house's reach by words alone, when no embed command is set; with
+/// one, about 12 pairs per rule, 8 minutes per 100 rules at 2.5 pairs/s. The
+/// founding pairs left are mostly that model's noise; the real ones are broad
+/// principles against clauses, which `principle` rank reaches instead.
 pub const K_SWEEP: usize = 10;
 
 /// The least probability a judge's answer needs before it is shown. A live
@@ -54,6 +55,8 @@ pub struct Rule<'a> {
     pub area: Option<&'a Scope>,
     /// `live` or `proposed`.
     pub status: &'static str,
+    /// Ranked `principle` (`canon rank`): judged against every rule.
+    pub principle: bool,
 }
 
 /// Every live or proposed commitment in `canon`, in its order.
@@ -72,47 +75,52 @@ pub fn rules(canon: &Canon) -> Vec<Rule<'_>> {
                 text: c.text(),
                 area: canon.scope_of(c.id()),
                 status: status(c.status())?,
+                principle: canon.rank_of(c.id()) == Some("principle"),
             })
         })
         .collect()
 }
 
-/// One rule, and how many content words it shares with a text.
-struct Near<'a> {
-    rule: Rule<'a>,
-    shared: usize,
-    /// Whether it clears the duplicate bar.
-    same: bool,
+/// The positions in `words` sharing a content word with `new`, most shared
+/// first; a tie keeps the given order.
+fn by_words(words: &[BTreeSet<String>], new: &BTreeSet<String>) -> Vec<usize> {
+    let shared = |i: &usize| new.intersection(&words[*i]).count();
+    let mut out: Vec<usize> = (0..words.len()).filter(|i| shared(i) > 0).collect();
+    out.sort_by_cached_key(|i| std::cmp::Reverse(shared(i)));
+    out
 }
 
-/// Every rule sharing a content word with `text`, most shared first; a tie
-/// keeps the given order.
-fn ranked<'a>(rules: &[Rule<'a>], text: &str) -> Vec<Near<'a>> {
-    let new = content(text);
-    let mut out: Vec<Near<'a>> = Vec::new();
-    for rule in rules {
-        let old = content(rule.text);
-        let shared = new.intersection(&old).count();
-        if shared == 0 {
-            continue;
-        }
-        let smaller = new.len().min(old.len());
-        let same = smaller >= 3 && shared >= 3 && shared * 5 >= smaller * 4;
-        let rule = *rule;
-        out.push(Near { rule, shared, same });
-    }
-    out.sort_by_key(|n| std::cmp::Reverse(n.shared));
-    out
+/// Whether one rule's words are most of the other's: the duplicate bar.
+fn same(a: &BTreeSet<String>, b: &BTreeSet<String>) -> bool {
+    let (shared, smaller) = (a.intersection(b).count(), a.len().min(b.len()));
+    smaller >= 3 && shared >= 3 && shared * 5 >= smaller * 4
 }
 
 /// The closest live or proposed commitment, when the new text contains most
 /// of it (or it contains most of the new text).
 pub fn nearest<'a>(canon: &'a Canon, text: &str) -> Option<Rule<'a>> {
-    let rules = rules(canon);
-    ranked(&rules, text)
+    let (rules, new) = (rules(canon), content(text));
+    let words: Vec<_> = rules.iter().map(|r| content(r.text)).collect();
+    let i = by_words(&words, &new)
         .into_iter()
-        .find(|n| n.same)
-        .map(|n| n.rule)
+        .find(|i| same(&new, &words[*i]))?;
+    Some(rules[i])
+}
+
+/// A vector scaled to length one, so a dot product is a cosine.
+pub fn unit(v: Vec<f32>) -> Vec<f32> {
+    let n = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+    v.into_iter()
+        .map(|x| if n > 0.0 { x / n } else { 0.0 })
+        .collect()
+}
+
+/// The positions in `meaning` nearest `new` by cosine, nearest first.
+pub fn by_meaning(meaning: &[Vec<f32>], new: usize) -> Vec<usize> {
+    let dot = |v: &Vec<f32>| -> f32 { meaning[new].iter().zip(v).map(|(a, b)| a * b).sum() };
+    let mut out: Vec<(usize, f32)> = meaning.iter().map(dot).enumerate().collect();
+    out.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out.into_iter().map(|(i, _)| i).collect()
 }
 
 /// How a new rule bears on an old one: the judge's answer, parsed. A label
@@ -186,42 +194,54 @@ pub struct Report<'a> {
 }
 
 /// The pairs to ask about: for every rule in `news`, the `k` rules of `rules`
-/// nearest it, in its area or above. Each pair once, the later rule of `news`
-/// as the new one; `skip` (the rule an amend replaces) is never paired, and a
-/// pair `settled` already ruled on is counted instead of asked.
+/// sharing most words with it and the `k` nearest in `meaning` (unit vectors
+/// in `rules`' order), in its area or above, and every principle wherever it
+/// sits. Each pair once, the later rule of `news` as the new one; `skip` (the
+/// rule an amend replaces) is never paired, and a pair `settled` already ruled
+/// on is counted instead of asked.
 pub fn shortlist<'a>(
     rules: &[Rule<'a>],
     news: &[Rule<'a>],
     k: usize,
     skip: &[&str],
     settled: impl Fn(&str, &str) -> bool,
+    meaning: Option<&[Vec<f32>]>,
 ) -> (Vec<(Rule<'a>, Rule<'a>)>, usize) {
     let (mut pairs, mut seen, mut ruled) = (Vec::new(), BTreeSet::new(), 0);
-    let at = |id: &str| news.iter().position(|n| n.id == id);
+    let words: Vec<_> = rules.iter().map(|r| content(r.text)).collect();
+    let later = |id: &str| news.iter().position(|n| n.id == id);
+    let principles: Vec<usize> = (0..rules.len()).filter(|i| rules[*i].principle).collect();
     for (i, new) in news.iter().enumerate() {
-        let mut taken = 0;
-        for near in ranked(rules, new.text) {
-            let old = near.rule;
-            // Its own area or one above it; a rule with no area sits above all.
-            let above = old
-                .area
-                .is_none_or(|a| new.area.is_some_and(|x| a.covers(x)));
-            if old.id == new.id || skip.contains(&old.id) || !above {
-                continue;
-            }
-            if settled(new.id, old.id) {
-                ruled += 1;
-                continue;
-            }
-            taken += 1;
-            if seen.insert((new.id.min(old.id), new.id.max(old.id))) {
-                pairs.push(match at(old.id) > Some(i) {
-                    true => (old, *new),
-                    false => (*new, old),
-                });
-            }
-            if taken == k {
-                break;
+        let near = by_words(&words, &content(new.text));
+        let me = rules.iter().position(|r| r.id == new.id);
+        let meant = meaning
+            .zip(me)
+            .map_or(Vec::new(), |(m, me)| by_meaning(m, me));
+        for (list, cap) in [(near, k), (meant, k), (principles.clone(), usize::MAX)] {
+            let mut taken = 0;
+            for old in list.into_iter().map(|x: usize| rules[x]) {
+                // Its own area or one above it; a rule with no area sits above all.
+                let above = old
+                    .area
+                    .is_none_or(|a| new.area.is_some_and(|x| a.covers(x)));
+                if old.id == new.id || skip.contains(&old.id) || !(above || old.principle) {
+                    continue;
+                }
+                let pair = (new.id.min(old.id), new.id.max(old.id));
+                if settled(new.id, old.id) {
+                    ruled += usize::from(seen.insert(pair));
+                    continue;
+                }
+                taken += 1;
+                if seen.insert(pair) {
+                    pairs.push(match later(old.id) > Some(i) {
+                        true => (old, *new),
+                        false => (*new, old),
+                    });
+                }
+                if taken == cap {
+                    break;
+                }
             }
         }
     }
@@ -235,9 +255,10 @@ pub fn relate<'a>(
     k: usize,
     skip: &[&str],
     settled: impl Fn(&str, &str) -> bool,
+    meaning: Option<&[Vec<f32>]>,
     judge: impl FnOnce(&[Pair]) -> Answered,
 ) -> Report<'a> {
-    let (asked, settled) = shortlist(rules, news, k, skip, settled);
+    let (asked, settled) = shortlist(rules, news, k, skip, settled, meaning);
     let mut report = Report {
         asked,
         settled,
@@ -382,10 +403,18 @@ mod tests {
             .collect();
         let settled = |a: &str, b: &str| canon.is_settled(&ActId::from_raw(a), &ActId::from_raw(b));
         let mut asked = Vec::new();
-        let report = relate(&rules, &news, K_ADD, &[], settled, |pairs| {
-            asked = pairs.iter().map(|p| p.old_id.to_string()).collect();
-            judge(pairs)
-        });
+        let report = relate(
+            &rules,
+            &news,
+            K_ADD,
+            &[],
+            settled,
+            None,
+            |pairs: &[Pair]| {
+                asked = pairs.iter().map(|p| p.old_id.to_string()).collect();
+                judge(pairs)
+            },
+        );
         let flags = report.flags.iter();
         let flags = flags.map(|f| (f.old.id.to_string(), f.relation)).collect();
         let unjudged = report.unjudged.iter().map(|(_, o, _)| o.id.to_string());
@@ -503,6 +532,70 @@ mod tests {
         let (asked, ..) = run(acts, &new, |_| (Vec::new(), None));
         assert!(asked.contains(&none.to_string()) && asked.contains(&up.to_string()));
         assert!(!asked.contains(&side.to_string()), "{asked:?}");
+    }
+
+    /// Rules by position, each its own id, `principle` where asked.
+    fn plain<'a>(texts: &[&'a str], ids: &'a [String], principle: usize) -> Vec<Rule<'a>> {
+        let rule = |(i, text): (usize, &&'a str)| Rule {
+            id: &ids[i],
+            text,
+            area: None,
+            status: "live",
+            principle: i == principle,
+        };
+        texts.iter().enumerate().map(rule).collect()
+    }
+
+    /// Who the last rule of `texts` is asked about, at K 1.
+    fn asked_for(texts: &[&str], principle: usize, meaning: Option<&[Vec<f32>]>) -> Vec<String> {
+        let ids: Vec<String> = (0..texts.len()).map(|i| i.to_string()).collect();
+        let rules = plain(texts, &ids, principle);
+        let new = &rules[texts.len() - 1..];
+        let (pairs, _) = shortlist(&rules, new, 1, &[], |_, _| false, meaning);
+        pairs.iter().map(|(_, old)| old.id.to_string()).collect()
+    }
+
+    const NIGHTS: [&str; 4] = [
+        "Visitors may remain for up to three evenings.",
+        "Guests sign the book.",
+        "Guests eat with the house.",
+        "Guests stay at most two nights.",
+    ];
+
+    #[test]
+    fn the_shortlist_takes_the_nearest_by_meaning_as_well_as_by_words() {
+        let by_words = asked_for(&NIGHTS, usize::MAX, None);
+        assert_eq!(by_words, ["1"], "K 1 by words: the first guest rule");
+        let meaning: Vec<Vec<f32>> = [[1.0, 0.0], [0.0, 1.0], [0.0, 1.0], [0.9, 0.1]]
+            .map(|v| unit(v.to_vec()))
+            .to_vec();
+        let both = asked_for(&NIGHTS, usize::MAX, Some(&meaning));
+        assert_eq!(
+            both,
+            ["1", "0"],
+            "and the one that means the same, in no shared word"
+        );
+    }
+
+    #[test]
+    fn a_principle_is_on_every_shortlist_past_k_and_area() {
+        let mut texts = NIGHTS.to_vec();
+        texts.insert(0, "Everyone here is welcome as an equal.");
+        assert_eq!(asked_for(&texts, usize::MAX, None), ["2"]);
+        assert_eq!(asked_for(&texts, 0, None), ["2", "0"]);
+        let ids: Vec<String> = (0..2).map(|i| i.to_string()).collect();
+        let mut rules = plain(&texts[..2], &ids, 0);
+        let (house, rooms) = (
+            Scope::new("house").unwrap(),
+            Scope::new("house.rooms").unwrap(),
+        );
+        (rules[0].area, rules[1].area) = (Some(&rooms), Some(&house));
+        let (pairs, _) = shortlist(&rules, &rules[1..], 1, &[], |_, _| false, None);
+        assert_eq!(
+            pairs.len(),
+            1,
+            "a principle in a narrower area still meets every rule"
+        );
     }
 
     #[test]

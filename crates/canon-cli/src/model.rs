@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use serde_json::Value;
 
-use crate::config::{self, ApiKey, Config};
+use crate::config::{self, ApiKey, Config, Key};
 
 /// How long to wait for a completion. Local models on modest hardware take
 /// tens of seconds for a tensions call over thirty commitments, and the judge
@@ -157,7 +157,7 @@ pub fn client_for(dir: &Path, allow_remote: bool) -> Result<Client, ModelError> 
 /// is a routing choice, never a privacy one.
 pub fn extract_client(dir: &Path, base: &Client) -> Result<Client, ModelError> {
     let cfg = Config::load(dir).map_err(ModelError::Config)?;
-    Ok(match cfg.extract_model.as_deref().map(str::trim) {
+    Ok(match cfg.get(Key::ExtractModel).map(str::trim) {
         Some(m) if !m.is_empty() => base.with_model(m),
         _ => base.with_model(base.model()),
     })
@@ -425,8 +425,7 @@ impl Client {
     /// absence is reported rather than defaulted to somebody's localhost.
     pub fn new(cfg: &Config) -> Result<Self, ModelError> {
         let endpoint = cfg
-            .endpoint
-            .as_deref()
+            .get(Key::Endpoint)
             .map(|e| e.trim_end_matches('/').to_string())
             .filter(|e| !e.is_empty())
             .ok_or(ModelError::NoEndpoint)?;
@@ -444,7 +443,7 @@ impl Client {
             api_key: None,
             // Most local servers serve one model and ignore this field, but
             // the OpenAI schema requires it, so something must be sent.
-            model: cfg.model.clone().unwrap_or_else(|| "local".to_string()),
+            model: cfg.get(Key::Model).unwrap_or("local").to_string(),
             // No default. An embedding model is a second model the user may
             // not have, and guessing a name produces a 404 thirty seconds
             // into a run instead of a clear "ordering unavailable".

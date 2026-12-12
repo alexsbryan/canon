@@ -333,7 +333,9 @@ canon conflicts                                       # which of our rules confl
 
 `conflicts` asks a judge, a program you name with `canon config set judge`
 ([contrib/](../contrib/README.md)). With one set, `add` and `amend` also say what
-the canon already holds about the new rule.
+the canon already holds about the new rule. `canon config set embed` adds
+rules near it in meaning to those near it in words, and a rule you
+`canon rank <id> principle` is checked against every rule.
 
 ## Later: decide how you decide
 

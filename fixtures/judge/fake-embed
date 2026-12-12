@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+"""An embed command for tests: answers canon's embed wire from recorded vectors.
+
+    fake-embed <vectors.json>   for each text, its recorded int8 vector
+                                (scripts/record-vectors.py); no line for a text
+                                it does not hold
+"""
+import base64
+import json
+import sys
+
+vectors = json.load(open(sys.argv[1]))["vectors"]
+for t in json.load(sys.stdin)["texts"]:
+    if t["text"] in vectors:
+        raw = base64.b64decode(vectors[t["text"]])
+        print(json.dumps({"id": t["id"], "vector": [b - 256 if b > 127 else b for b in raw]}))

@@ -230,6 +230,8 @@ CONFIGURE
   config set extract_model <name>        a different slot for extraction only
   config set judge \"<command>\"           says what a new rule changes or conflicts
                                          with, at add, amend and conflicts
+  config set embed \"<command>\"           finds rules near a new one by meaning
+                                         as well as words, for the judge
 
 FLAGS
   --json          machine-readable on stdout; logs go to stderr
@@ -245,6 +247,7 @@ ENVIRONMENT
   CANON_ENDPOINT   override the configured endpoint for one run
   CANON_MODEL      override the configured model for one run
   CANON_JUDGE      override the configured judge for one run
+  CANON_EMBED      override the configured embed command for one run
   CANON_API_KEY    sent as a bearer token, for an endpoint that needs one
 ";
 

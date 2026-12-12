@@ -116,16 +116,17 @@ fn a_fenced_object_decodes_because_the_fence_is_transport_not_prose() {
     assert_eq!(ask(&mock.client()).unwrap().pairs, vec!["x".to_string()]);
 }
 
+/// A config naming only an endpoint.
+fn endpoint(url: &str) -> Config {
+    let mut cfg = Config::default();
+    cfg.set(Key::Endpoint, url.to_string());
+    cfg
+}
+
 #[test]
 fn an_unreachable_endpoint_is_a_transport_error_naming_the_url() {
     // Port 1 on loopback: nothing listens, and the connect fails fast.
-    let client = Client::new(&Config {
-        endpoint: Some("http://127.0.0.1:1/v1".into()),
-        model: None,
-        extract_model: None,
-        judge: None,
-    })
-    .unwrap();
+    let client = Client::new(&endpoint("http://127.0.0.1:1/v1")).unwrap();
     let err = ask(&client).expect_err("nothing is listening");
     assert!(matches!(err, ModelError::Transport { .. }), "{err:?}");
     assert!(err.to_string().contains("127.0.0.1:1"));
@@ -329,24 +330,12 @@ fn locality_is_decided_conservatively() {
         "http://0x7f.0.0.1/v1",
     ];
     for e in local {
-        let c = Client::new(&Config {
-            endpoint: Some(e.into()),
-            model: None,
-            extract_model: None,
-            judge: None,
-        })
-        .unwrap();
+        let c = Client::new(&endpoint(e)).unwrap();
         assert!(c.is_local(), "{e} should be local (host {})", c.host());
         assert!(c.describe().contains("local"));
     }
     for e in remote {
-        let c = Client::new(&Config {
-            endpoint: Some(e.into()),
-            model: None,
-            extract_model: None,
-            judge: None,
-        })
-        .unwrap();
+        let c = Client::new(&endpoint(e)).unwrap();
         assert!(!c.is_local(), "{e} should be remote (host {})", c.host());
         let err = c.require_local().expect_err("must refuse");
         // Exit 2, not 3: the tool could judge — the user has to say the text

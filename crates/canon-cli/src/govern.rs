@@ -727,7 +727,8 @@ fn keys_on_cited(rule: &Rule) -> bool {
 ///
 /// The vocabulary is the community's, not ours: `rank` is open text because
 /// which ranks exist and what they mean differs by group. A policy reads it;
-/// nothing in the library interprets it.
+/// nothing in the library interprets it. The judge reads one: a `principle`
+/// is on every rule's shortlist (similar::shortlist).
 pub fn rank(args: &[String]) -> i32 {
     let pos = positionals(args);
     if pos.len() < 2 {

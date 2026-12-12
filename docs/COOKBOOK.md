@@ -384,8 +384,12 @@ set, `add` and `amend` also say which rules a new one changes or conflicts with:
 
 ```sh
 canon config set judge "python3 /path/to/contrib/judge-decision"
+canon config set embed "python3 /path/to/contrib/embed-openai"   # near in meaning too
 canon conflicts          # every live rule against the rules nearest it
 ```
+
+A rule the others all answer to, rank it: `canon rank <id> principle`. Every
+rule is then checked against it, however few words they share.
 
 Deciding what to do about one does not. A contradiction you are carrying on
 purpose is something to record, not a bug to clean up:

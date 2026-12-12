@@ -32,6 +32,20 @@ renames that heading to the version, and its section becomes the release notes
   `contrib/judge-decision` is a judge for any decision model on llama.cpp's
   `/v1/systemone`.
 
+- Meaning, as well as words: `canon config set embed "<command>"` (or
+  `CANON_EMBED`) names a program that turns each rule into a vector. A
+  sweep's or a new rule's shortlist is then the rules nearest it by shared
+  words and the rules nearest it in meaning, so two rules that say the same
+  thing in different words still meet the judge. With no embed command, or
+  one that leaves a rule without a vector, the shortlist is by words alone
+  and canon says "meaning not used" and why. `contrib/embed-openai` embeds
+  through any OpenAI-compatible `/v1/embeddings` server.
+
+- A rule ranked `principle` (`canon rank <id> principle`) is judged against
+  every rule, whatever words it shares and whatever its area: at `add`,
+  `amend`, `conflicts` and a draft's sweep, every new rule meets every
+  principle.
+
 - `canon close <area> -m "<why>"` ends an area's work in one command. It
   writes a `silence` about `area <name>` and one `repeal` for every rule and
   proposal still live in the area or below it, each naming that silence, so

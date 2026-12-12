@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{json, Value};
 
-use crate::config::{ApiKey, Config};
+use crate::config::{ApiKey, Config, Key};
 use crate::model::Client;
 
 pub struct Mock {
@@ -98,11 +98,9 @@ impl Mock {
     }
 
     pub fn client(&self) -> Client {
-        Client::new(&Config {
-            endpoint: Some(self.base.clone()),
-            ..Config::default()
-        })
-        .expect("client")
+        let mut cfg = Config::default();
+        cfg.set(Key::Endpoint, self.base.clone());
+        Client::new(&cfg).expect("client")
     }
 
     /// A client that sends `key` as its bearer token.

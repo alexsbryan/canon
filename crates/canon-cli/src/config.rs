@@ -11,7 +11,7 @@ use std::path::Path;
 
 /// Every configurable key. Adding one means adding it here and to `ALL`,
 /// which is what keeps `--help`, the parser, and `config show` in step.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Key {
     /// OpenAI-compatible base URL, e.g. `http://localhost:8080/v1`.
     Endpoint,
@@ -29,28 +29,38 @@ pub enum Key {
     /// The program that says how a new rule relates to the rules near it
     /// (`similar::relate`): canon writes JSON to its stdin and reads its lines.
     Judge,
+    /// The program that turns rules into vectors, so a shortlist reaches by
+    /// meaning as well as words (`judge::embed`).
+    Embed,
 }
 
 impl Key {
-    pub const ALL: [Key; 4] = [Key::Endpoint, Key::Model, Key::ExtractModel, Key::Judge];
+    pub const ALL: [Key; 5] = [
+        Key::Endpoint,
+        Key::Model,
+        Key::ExtractModel,
+        Key::Judge,
+        Key::Embed,
+    ];
 
-    pub fn as_str(self) -> &'static str {
+    /// Its name in the file, and the environment variable that overrides it
+    /// for one invocation.
+    fn names(self) -> (&'static str, &'static str) {
         match self {
-            Key::Endpoint => "endpoint",
-            Key::Model => "model",
-            Key::ExtractModel => "extract_model",
-            Key::Judge => "judge",
+            Key::Endpoint => ("endpoint", "CANON_ENDPOINT"),
+            Key::Model => ("model", "CANON_MODEL"),
+            Key::ExtractModel => ("extract_model", "CANON_EXTRACT_MODEL"),
+            Key::Judge => ("judge", "CANON_JUDGE"),
+            Key::Embed => ("embed", "CANON_EMBED"),
         }
     }
 
-    /// The environment variable that overrides this key for one invocation.
+    pub fn as_str(self) -> &'static str {
+        self.names().0
+    }
+
     pub fn env_var(self) -> &'static str {
-        match self {
-            Key::Endpoint => "CANON_ENDPOINT",
-            Key::Model => "CANON_MODEL",
-            Key::ExtractModel => "CANON_EXTRACT_MODEL",
-            Key::Judge => "CANON_JUDGE",
-        }
+        self.names().1
     }
 
     pub fn parse(s: &str) -> Result<Self, String> {
@@ -113,32 +123,17 @@ pub fn api_key() -> Option<ApiKey> {
         .and_then(|v| ApiKey::new(&v))
 }
 
+/// What is set, by key. A key not set is absent, never a default.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Config {
-    pub endpoint: Option<String>,
-    pub model: Option<String>,
-    pub extract_model: Option<String>,
-    pub judge: Option<String>,
-}
+pub struct Config(std::collections::BTreeMap<Key, String>);
 
 impl Config {
     pub fn get(&self, key: Key) -> Option<&str> {
-        match key {
-            Key::Endpoint => self.endpoint.as_deref(),
-            Key::Model => self.model.as_deref(),
-            Key::ExtractModel => self.extract_model.as_deref(),
-            Key::Judge => self.judge.as_deref(),
-        }
+        self.0.get(&key).map(String::as_str)
     }
 
-    fn set_in_place(&mut self, key: Key, value: String) {
-        let slot = match key {
-            Key::Endpoint => &mut self.endpoint,
-            Key::Model => &mut self.model,
-            Key::ExtractModel => &mut self.extract_model,
-            Key::Judge => &mut self.judge,
-        };
-        *slot = Some(value);
+    pub fn set(&mut self, key: Key, value: String) {
+        self.0.insert(key, value);
     }
 
     /// Parse the file's text. An unknown key is an ERROR, not a skipped line:
@@ -154,7 +149,7 @@ impl Config {
                 return Err(format!("line {}: expected `key = value`", i + 1));
             };
             let key = Key::parse(k).map_err(|e| format!("line {}: {e}", i + 1))?;
-            cfg.set_in_place(key, v.trim().to_string());
+            cfg.set(key, v.trim().to_string());
         }
         Ok(cfg)
     }
@@ -173,7 +168,7 @@ impl Config {
         for key in Key::ALL {
             if let Ok(v) = std::env::var(key.env_var()) {
                 if !v.trim().is_empty() {
-                    cfg.set_in_place(key, v.trim().to_string());
+                    cfg.set(key, v.trim().to_string());
                 }
             }
         }
@@ -200,7 +195,7 @@ impl Config {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::default(),
             Err(e) => return Err(format!("reading {}: {e}", path.display())),
         };
-        cfg.set_in_place(key, value.to_string());
+        cfg.set(key, value.to_string());
         std::fs::write(&path, cfg.render()).map_err(|e| format!("writing {}: {e}", path.display()))
     }
 }
@@ -229,8 +224,8 @@ mod tests {
     fn config_round_trips_through_its_rendering() {
         let src = "# a comment\nendpoint = http://localhost:8080/v1\nmodel = qwen\n";
         let cfg = Config::parse(src).unwrap();
-        assert_eq!(cfg.endpoint.as_deref(), Some("http://localhost:8080/v1"));
-        assert_eq!(cfg.model.as_deref(), Some("qwen"));
+        assert_eq!(cfg.get(Key::Endpoint), Some("http://localhost:8080/v1"));
+        assert_eq!(cfg.get(Key::Model), Some("qwen"));
         assert_eq!(Config::parse(&cfg.render()), Ok(cfg));
     }
 
