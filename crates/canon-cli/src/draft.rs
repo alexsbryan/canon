@@ -2052,31 +2052,16 @@ struct CarriedExtraction {
 }
 
 fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
-    let Pipeline {
-        dir,
-        profile,
-        client,
-        xclient,
-        chunks,
-        sources,
-        skipped,
-        already_read,
-        capped,
-        dry_run,
-        replayed_from,
-        extracted,
-        continued_from,
-    } = r;
     // A continued run arrives with its extraction done. Reading a passage
     // again would pay for it twice.
-    let continuing = extracted.is_some();
-    let (mut candidates, mut dropped, mut unread) = match extracted {
+    let continuing = r.extracted.is_some();
+    let (mut candidates, mut dropped, mut unread) = match r.extracted {
         Some(x) => (x.candidates, x.dropped, x.unread),
         None => (Vec::new(), Vec::new(), Vec::new()),
     };
-    for chunk in chunks.iter().filter(|_| !continuing) {
-        crate::term::progress(&format!("extracting {}/{}…", chunk.id + 1, chunks.len()));
-        match extract(&xclient, chunk, profile) {
+    for chunk in r.chunks.iter().filter(|_| !continuing) {
+        crate::term::progress(&format!("extracting {}/{}…", chunk.id + 1, r.chunks.len()));
+        match extract(&r.xclient, chunk, r.profile) {
             Ok((k, d)) => {
                 candidates.extend(k);
                 dropped.extend(d);
@@ -2101,7 +2086,7 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
         }
     }
     let unread_chunks: std::collections::BTreeSet<usize> = unread.iter().map(|u| u.chunk).collect();
-    if unread_chunks.len() == chunks.len() {
+    if unread_chunks.len() == r.chunks.len() {
         eprintln!("\nno chunk produced an answer.");
         return 3;
     }
@@ -2116,17 +2101,17 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
     let mut artifact = DraftRun {
         schema: RUN_SCHEMA.into(),
         at: store::now(),
-        endpoint: client.endpoint().to_string(),
-        model: client.model().to_string(),
-        served_model: client.served_model(),
-        profile: profile.as_str().to_string(),
-        sources: sources.clone(),
+        endpoint: r.client.endpoint().to_string(),
+        model: r.client.model().to_string(),
+        served_model: r.client.served_model(),
+        profile: r.profile.as_str().to_string(),
+        sources: r.sources.clone(),
         // Recorded so a re-score can tell "the extractor found nothing there"
         // from "nothing there was ever opened" (§18.3).
-        skipped: skipped.clone(),
-        already_read,
-        capped,
-        chunks: chunks.clone(),
+        skipped: r.skipped.clone(),
+        already_read: r.already_read,
+        capped: r.capped,
+        chunks: r.chunks.clone(),
         candidates: candidates.clone(),
         dropped: dropped.clone(),
         unread: unread.clone(),
@@ -2139,21 +2124,21 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
         failed: None,
         stopped_after: None,
         checkpoint: None,
-        replayed_from,
-        continued_from: continued_from.clone(),
+        replayed_from: r.replayed_from,
+        continued_from: r.continued_from.clone(),
         support_unchecked: Vec::new(),
         tape: Vec::new(),
     };
 
     // Extraction is the long pole — 104 chunks at ~42s is over an hour on the
     // founding corpus — and until this line it lived only in memory.
-    checkpoint(dir, &mut artifact, "extract", &client);
+    checkpoint(r.dir, &mut artifact, "extract", &r.client);
 
     // Every rule read once, checked against its own citation, and the reading
     // carried forward to the fold guard.
-    let supported = match support(&client, candidates) {
+    let supported = match support(&r.client, candidates) {
         Ok(v) => v,
-        Err(e) => return abandon(dir, &mut artifact, "support", e, &client),
+        Err(e) => return abandon(r.dir, &mut artifact, "support", e, &r.client),
     };
     if !supported.dropped.is_empty() {
         eprintln!(
@@ -2172,27 +2157,27 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
     let (candidates, quantities) = (supported.candidates, supported.quantities);
     artifact.candidates = candidates.clone();
     artifact.dropped = dropped.clone();
-    checkpoint(dir, &mut artifact, "support", &client);
+    checkpoint(r.dir, &mut artifact, "support", &r.client);
     if !unread.is_empty() {
         // Loud, because every number computed from this run is a number about
         // a fraction of the document.
         eprintln!(
             "WARNING: {} of {} passage(s) went unread — this run saw {:.0}% of the document",
             unread.len(),
-            chunks.len(),
-            100.0 * (chunks.len() - unread.len()) as f64 / chunks.len() as f64
+            r.chunks.len(),
+            100.0 * (r.chunks.len() - unread.len()) as f64 / r.chunks.len() as f64
         );
     }
 
-    let (groups, kept) = match dedupe(&client, &candidates, &quantities) {
+    let (groups, kept) = match dedupe(&r.client, &candidates, &quantities) {
         Ok(v) => v,
-        Err(e) => return abandon(dir, &mut artifact, "dedupe", e, &client),
+        Err(e) => return abandon(r.dir, &mut artifact, "dedupe", e, &r.client),
     };
     artifact.duplicates = groups.clone();
     artifact.kept = kept.clone();
     // The last one before the comparison stage, which on a large canon is
     // hundreds of passes and hours of wall clock.
-    checkpoint(dir, &mut artifact, "dedupe", &client);
+    checkpoint(r.dir, &mut artifact, "dedupe", &r.client);
     if !groups.is_empty() {
         eprintln!("{} duplicate group(s) folded", groups.len());
     }
@@ -2208,10 +2193,10 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
     // In a dry run nothing is accepted, so tensions runs over every surviving
     // candidate — that is what the bar scores. In a real run it runs over what
     // the person accepted, below.
-    let compared = if dry_run {
-        match tensions::detect_over(&client, &kept_texts) {
+    let compared = if r.dry_run {
+        match tensions::detect_over(&r.client, &kept_texts) {
             Ok(v) => v,
-            Err(e) => return abandon(dir, &mut artifact, "tensions", e, &client),
+            Err(e) => return abandon(r.dir, &mut artifact, "tensions", e, &r.client),
         }
     } else {
         tensions::Compared::default()
@@ -2230,11 +2215,11 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
     artifact.tension_passes = compared.passes;
     artifact.tension_passes_unread = compared.unread;
     artifact.tension_schedule = Some(compared.schedule);
-    artifact.tape = client.tape();
-    let path = or_fail!(persist(dir, &artifact));
-    clear_checkpoint(dir, &artifact);
+    artifact.tape = r.client.tape();
+    let path = or_fail!(persist(r.dir, &artifact));
+    clear_checkpoint(r.dir, &artifact);
 
-    if dry_run {
+    if r.dry_run {
         if crate::cmds::has(args, "--json") {
             crate::cmds::print_json(&artifact);
         } else {
@@ -2268,21 +2253,21 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
     eprintln!("run recorded at {}", path.display());
     // A continued run is finished, not reviewed. Review is a person's act, and
     // a run being rescued is often being rescued by a job nobody is sitting at.
-    if continued_from.is_some() {
+    if r.continued_from.is_some() {
         eprintln!("review it with `canon draft --resume`");
         return 0;
     }
 
     // ── one at a time ───────────────────────────────────────
-    let accepted = or_fail!(review(dir, &candidates, &chunks, &kept, seen).map(|(a, _)| a));
+    let accepted = or_fail!(review(r.dir, &candidates, &r.chunks, &kept, seen).map(|(a, _)| a));
     if accepted.is_empty() {
         println!("nothing accepted.");
         return 0;
     }
-    println!("\n{} accepted.", profile.count(accepted.len()));
+    println!("\n{} accepted.", r.profile.count(accepted.len()));
 
     // ── the moment it has to produce ────────────────────────
-    let Ok(canon) = store::read(dir).map(|l| l.derive()) else {
+    let Ok(canon) = store::read(r.dir).map(|l| l.derive()) else {
         return 0;
     };
     let fresh: Vec<&canon_core::Commitment> = canon
@@ -2293,7 +2278,7 @@ fn execute(r: Pipeline, seen: &mut Seen, args: &[String]) -> i32 {
         return 0;
     }
     eprintln!("looking for tensions in what you just accepted…");
-    match tensions::detect(&client, &fresh) {
+    match tensions::detect(&r.client, &fresh) {
         Ok(found) => {
             let (open, settled) = tensions::unsettled(&canon, found);
             if !open.is_empty() {
