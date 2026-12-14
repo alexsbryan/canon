@@ -29,6 +29,10 @@ pub struct Decision {
     requirements: Vec<Requirement>,
     #[serde(skip_serializing_if = "Option::is_none")]
     unsupported: Option<String>,
+    /// When it was put to its rooms: its author's first placement, or its writing; its procedure and electorate are
+    /// those of this moment.
+    #[serde(skip)]
+    pub filed: i64,
 }
 impl Decision {
     /// Why this profile could not place the request, if that refused it.
@@ -86,8 +90,6 @@ impl Institution {
 
 struct Motion<'a> {
     act: &'a Act,
-    /// When it was put to its rooms: its author's first placement, or its writing.
-    filed: i64,
     ready_after: i64,
     rules: Vec<(Option<Scope>, Ratify)>,
     context: Vec<Effect>,
@@ -98,9 +100,8 @@ struct Motion<'a> {
 type Ids<'a> = BTreeMap<&'a ActId, &'a Act>;
 type Reading<T> = Result<T, String>;
 fn effect(source: &ActId, effective_at: i64) -> Effect {
-    let source = source.clone();
     Effect {
-        source,
+        source: source.clone(),
         effective_at,
     }
 }
@@ -191,7 +192,6 @@ fn motion<'a>(
     // takes effect, and it never stops the reading of anyone else's.
     let placed = |rules: Result<_, &str>| Motion {
         act: a,
-        filed,
         ready_after: at,
         rules: rules.clone().unwrap_or_default(),
         context: effects.to_vec(),
@@ -202,6 +202,7 @@ fn motion<'a>(
             effective_at: None,
             requirements: Vec::new(),
             unsupported: rules.err().map(Into::into),
+            filed,
         },
     };
     let refused = |why| Ok(placed(Err(why)));
@@ -248,7 +249,7 @@ fn motion<'a>(
 
 /// When a consent wait under `rule` ends for a proposal made at `from`; for `twice`, each wait, the second counted
 /// from every moment its gap can end (a turnover's is some effect's moment).
-fn waits(rule: &Ratify, from: i64, effects: &[Effect]) -> Vec<i64> {
+pub fn waits(rule: &Ratify, from: i64, effects: &[Effect]) -> Vec<i64> {
     let day = |d: u32| i64::from(d) * 86_400;
     match rule {
         Ratify::Consent { days } => vec![from + day(*days)],
@@ -322,10 +323,11 @@ fn settle(
                 m.ready_after = at;
                 continue;
             }
+            let filed = m.decision.filed;
             let judged = |(s, rule): &(Option<Scope>, Ratify)| Requirement {
                 scope: s.clone(),
                 rule: rule.clone(),
-                verdict: evidence.ratify_under(rule, &asked(m.act, s.as_ref(), m.filed), at),
+                verdict: evidence.ratify_under(rule, &asked(m.act, s.as_ref(), filed), at),
             };
             m.decision.requirements = m.rules.iter().map(judged).collect();
             let (status, since) = crate::decision::resolve(
@@ -451,7 +453,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         pending.push(json!({"id":m.act.id, "text":text, "actor":m.act.actor, "status":status, "scope":state.scope_of(&m.act.id), "asserted_at":m.act.ts_unix}));
     }
     let waiting = (motions.iter()).filter(|m| m.decision.status == State::Proposed);
-    let asked = waiting.flat_map(|m| m.rules.iter().map(|(_, r)| (r, m.filed)));
+    let asked = waiting.flat_map(|m| m.rules.iter().map(|(_, r)| (r, m.decision.filed)));
     let next = (asked.flat_map(|(r, at)| waits(r, at, &effects)))
         .filter(|t| *t > now)
         .min();

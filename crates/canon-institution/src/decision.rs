@@ -30,11 +30,10 @@ pub(crate) fn resolve<'a>(
 
 /// `a` put to `scope`, from `at`.
 pub(crate) fn asked<'a>(a: &'a Act, scope: Option<&'a Scope>, at: i64) -> Proposal<'a> {
-    let (id, actor) = (&a.id, a.actor.as_str());
     Proposal {
-        id,
+        id: &a.id,
         scope,
         at,
-        actor,
+        actor: &a.actor,
     }
 }

@@ -816,6 +816,34 @@ fn a_late_placement_starts_its_wait_and_its_electorate_from_the_placement() {
 }
 
 #[test]
+fn a_decision_says_when_it_was_put_to_its_room_and_its_wait_ends_from_then() {
+    // A reader showing a proposal's own deadline and who could answer it needs its filing, not its writing.
+    let (mut acts, mut roots) = majority_club(&[]);
+    let rule = act(
+        ActKind::Ratification {
+            scope: Some(scope()),
+            rule: Ratify::Consent { days: 1 },
+            text: "One day to object".into(),
+            governs: Some(Governs::All),
+            personal: None,
+        },
+        1,
+        A,
+    );
+    roots.effects[2].source = rule.id.clone();
+    acts[2] = rule;
+    let [p, s] = proposal(5, A);
+    let placed = DAY + 6;
+    acts.extend([p.clone(), act(s.kind, placed, A)]);
+    let read = interpret(&Log::from_acts(acts), &roots, placed).unwrap();
+    let d = receipt(&read, &p.id);
+    assert_eq!(d.filed, placed);
+    let procedure = read.projection().procedure_at(Some(&scope()), d.filed);
+    let ends = waits(procedure.unwrap(), d.filed, read.effects());
+    assert_eq!((ends, read.next), (vec![placed + DAY], Some(placed + DAY)));
+}
+
+#[test]
 fn a_second_placement_in_the_same_room_changes_nothing_before_or_after_it_is_written() {
     let again = 99_999;
     assert_eq!(consent_read(5, Some(again), DAY + 6).0, Some(DAY + 5));
