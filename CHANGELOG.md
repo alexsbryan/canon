@@ -58,6 +58,20 @@ renames that heading to the version, and its section becomes the release notes
   written. A cache of a reading knows when to read again. The JSON view is
   unchanged.
 
+### Changed
+
+- The institution reader (`interpret`) reads a long record faster, with the
+  same answers. A proposal still waiting is judged again only when something
+  that bears on it is admitted (a position about it, a change of who holds a
+  room, a reversal, retraction or supersession), not after every vote on
+  anything; its evidence is not read twice from the same record; and a
+  mechanical view no longer copies every act it reads. A club of three
+  reading 200 proposals with two votes each went from 0.85 s to 0.34 s, and
+  with a quarter of them left waiting from 28.9 s to 0.33 s (release build,
+  `timing_of_one_reading_by_rules_and_votes`, fastest of three). Each new
+  proposal still costs two whole views of the record, so the time still
+  grows with the square of its length.
+
 ## 0.8.0 — 2026-12-14
 
 ### Before you upgrade

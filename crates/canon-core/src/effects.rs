@@ -315,7 +315,10 @@ pub(crate) fn apply_selected(state: &mut Canon, act: &Act, at: i64) {
 
 /// An act is dead iff a live, admitted reversal targets it. References, not file
 /// position, determine the result: a same-second undo can sort before its target.
-pub(crate) fn liveness(acts: &[Act], admitted_reversals: &[bool]) -> Vec<bool> {
+pub(crate) fn liveness<A: core::borrow::Borrow<Act>>(
+    acts: &[A],
+    admitted_reversals: &[bool],
+) -> Vec<bool> {
     assert_eq!(acts.len(), admitted_reversals.len());
     let mut reverters: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (j, act) in acts
@@ -323,15 +326,15 @@ pub(crate) fn liveness(acts: &[Act], admitted_reversals: &[bool]) -> Vec<bool> {
         .enumerate()
         .filter(|(j, _)| admitted_reversals[*j])
     {
-        if let ActKind::Revert { targets, .. } = &act.kind {
+        if let ActKind::Revert { targets, .. } = &act.borrow().kind {
             for target in targets {
                 reverters.entry(target.as_str()).or_default().push(j);
             }
         }
     }
-    fn resolve(
+    fn resolve<A: core::borrow::Borrow<Act>>(
         i: usize,
-        acts: &[Act],
+        acts: &[A],
         reverters: &BTreeMap<&str, Vec<usize>>,
         mark: &mut [Option<bool>],
     ) -> bool {
@@ -342,7 +345,7 @@ pub(crate) fn liveness(acts: &[Act], admitted_reversals: &[bool]) -> Vec<bool> {
         // cycles. Content-addressed valid histories cannot contain such cycles.
         mark[i] = Some(true);
         let alive = !reverters
-            .get(acts[i].id.as_str())
+            .get(acts[i].borrow().id.as_str())
             .is_some_and(|js| js.iter().any(|&j| resolve(j, acts, reverters, mark)));
         mark[i] = Some(alive);
         alive

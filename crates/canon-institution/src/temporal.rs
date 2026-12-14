@@ -92,7 +92,10 @@ struct Motion<'a> {
     rules: Vec<(Option<Scope>, Ratify)>,
     context: Vec<Effect>,
     decision: Decision,
+    /// The evidence last read, and how many effects there were then.
+    seen: Option<(usize, Projection)>,
 }
+type Ids<'a> = BTreeMap<&'a ActId, &'a Act>;
 fn effect(source: &ActId, effective_at: i64) -> Effect {
     let source = source.clone();
     Effect {
@@ -102,9 +105,6 @@ fn effect(source: &ActId, effective_at: i64) -> Effect {
 }
 fn is_birth(a: &Act) -> bool {
     matches!(a.kind, K::Assert { .. } | K::Supersede { .. })
-}
-fn source<'a>(log: &'a Log, id: &ActId) -> &'a Act {
-    (log.acts().iter().find(|a| a.id == *id)).expect("validated effect source")
 }
 fn is_evidence(a: &Act) -> bool {
     matches!(
@@ -196,6 +196,7 @@ fn motion<'a>(
         ready_after: at,
         rules: rules.clone().unwrap_or_default(),
         context: effects.to_vec(),
+        seen: None,
         decision: Decision {
             source: a.id.clone(),
             status: (rules.as_ref()).map_or(State::Refused, |_| State::Proposed),
@@ -245,7 +246,7 @@ fn motion<'a>(
             "jurisdiction has no established electorate; supply initial arrangements",
         )));
     }
-    Ok(placed(Ok(scopes
+    let mut placed = placed(Ok(scopes
         .into_iter()
         .map(|scope| {
             let rule = before
@@ -254,7 +255,10 @@ fn motion<'a>(
                 .unwrap_or(Ratify::Standing);
             (scope, rule)
         })
-        .collect())))
+        .collect()));
+    // Its evidence until anything more is admitted is what it was placed against.
+    placed.seen = Some((effects.len(), before));
+    Ok(placed)
 }
 
 /// When a consent wait under `rule` ends for a proposal made at `from`; for `twice`, each wait, the second counted
@@ -276,27 +280,45 @@ fn waits(rule: &Ratify, from: i64, effects: &[Effect]) -> Vec<i64> {
     }
 }
 
-fn context(log: &Log, m: &Motion<'_>, effects: &[Effect], at: i64) -> Result<Projection, String> {
-    let mut selected = m.context.clone();
-    for e in effects {
-        if selected.iter().any(|old| old.source == e.source) {
-            continue;
-        }
-        let a = source(log, &e.source);
-        // Procedures are pinned at submission. Membership changes count only
-        // after their admitted effective times; an unadmitted grant never votes.
-        if !matches!(
+fn context(
+    log: &Log,
+    ids: &Ids,
+    m: &Motion<'_>,
+    effects: &[Effect],
+    at: i64,
+) -> Result<Projection, String> {
+    // Procedures are pinned at submission. Membership changes count only
+    // after their admitted effective times; an unadmitted grant never votes.
+    let pinned = |a: &Act| {
+        matches!(
             a.kind,
             K::Ratification { .. } | K::Policy { .. } | K::Scoped { .. }
-        ) {
+        )
+    };
+    let mut selected = m.context.clone();
+    let mut known: BTreeSet<_> = selected.iter().map(|e| e.source.clone()).collect();
+    for e in effects {
+        if !pinned(ids[&e.source]) && known.insert(e.source.clone()) {
             selected.push(e.clone());
         }
     }
     view(log, &selected, at)
 }
 
+/// Whether `a`, admitted after a motion's evidence was read, can change how the motion `m` stands. A verdict reads
+/// the positions about its own proposal, who holds its rooms and the clock; the evidence never takes a procedure or
+/// placement admitted later; and only a reversal, retraction or supersession cancels. Anything else can't.
+fn bears_on(a: &Act, m: &ActId) -> bool {
+    match &a.kind {
+        K::Position { about, .. } => about == m.as_str(),
+        K::Assert { .. } | K::Annotation { .. } | K::Question { .. } | K::Scoped { .. } => false,
+        K::Ratification { .. } | K::Policy { .. } => false,
+        _ => true,
+    }
+}
+
 fn settle(
-    log: &Log,
+    (log, ids): (&Log, &Ids),
     motions: &mut [Motion<'_>],
     effects: &mut Vec<Effect>,
     at: i64,
@@ -304,10 +326,20 @@ fn settle(
     loop {
         let mut completed = false;
         for m in (motions.iter_mut()).filter(|m| m.decision.status == State::Proposed) {
-            let evidence = context(log, m, effects, at)?;
-            let cancelled = effects.iter().any(|e| {
-                evidence.is_live(&e.source) && targets(source(log, &e.source)).contains(&m.act.id)
-            });
+            // The evidence last read stands while nothing admitted since bears on this motion: a projection is the
+            // same whenever it is asked, and `effects` only grows.
+            let stale = |(n, _): &(usize, Projection)| {
+                (effects[*n..].iter()).any(|e| bears_on(ids[&e.source], &m.act.id))
+            };
+            if m.seen.as_ref().is_none_or(stale) {
+                m.seen = Some((effects.len(), context(log, ids, m, effects, at)?));
+            }
+            let (read, evidence) = m.seen.as_mut().expect("evidence just read");
+            *read = effects.len();
+            // A cancellation counts once live; what is live was selected, so is among `effects`.
+            let cancelled = ids
+                .values()
+                .any(|a| targets(a).contains(&m.act.id) && evidence.is_live(&a.id));
             if cancelled {
                 m.ready_after = at;
                 continue;
@@ -359,6 +391,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     if later.keys().any(unknown) {
         return Err("an initial effect names no source record".into());
     }
+    let ids: Ids = log.acts().iter().map(|a| (&a.id, a)).collect();
     let mut motions = Vec::new();
     let roots: BTreeSet<_> = arrangements.effects.iter().map(|e| &e.source).collect();
     if (arrangements.pending.iter()).any(|id| roots.contains(id) || unknown(id)) {
@@ -367,14 +400,14 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     // Unselected births already pending at activation remain proposals under
     // the declared arrangements, rather than silently becoming active.
     // A proposal is read once its author placed it, with that placement.
-    let placings: Vec<_> = (log.acts().iter())
-        .filter_map(|s| Some((placing(log, s)?, s.ts_unix)))
-        .collect();
-    let placed = |a: &Act| {
-        (placings.iter())
-            .filter(|(b, _)| b.id == a.id)
-            .fold(a.ts_unix, |t, (_, at)| t.max(*at))
-    };
+    let mut placings = BTreeMap::new();
+    for (b, at) in (log.acts().iter()).filter_map(|s| Some((placing(log, s)?, s.ts_unix))) {
+        placings
+            .entry(&b.id)
+            .and_modify(|t: &mut i64| *t = at.max(*t))
+            .or_insert(at);
+    }
+    let placed = |a: &Act| placings.get(&a.id).map_or(a.ts_unix, |t| a.ts_unix.max(*t));
     let mut remaining: Vec<_> = (log.acts().iter())
         .filter_map(|a| match later.get(&a.id).copied() {
             Some(at) => (at <= now).then_some((at, a, true)),
@@ -388,7 +421,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     let mut i = 0;
     while i < remaining.len() {
         let at = remaining[i].0;
-        settle(log, &mut motions, &mut effects, at)?;
+        settle((log, &ids), &mut motions, &mut effects, at)?;
         let end =
             (remaining[i..].iter().position(|a| a.0 != at)).map_or(remaining.len(), |n| i + n);
         let (applied, asked): (Vec<_>, Vec<_>) = (remaining[i..end].iter())
@@ -401,10 +434,10 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         // A still-pending proposal may be withdrawn before same-time assent
         // makes it a rule. Previously settled rules are never reopened here.
         motions.sort_by_key(|m| usize::from(targets(m.act).is_empty()));
-        settle(log, &mut motions, &mut effects, at)?;
+        settle((log, &ids), &mut motions, &mut effects, at)?;
         i = end;
     }
-    settle(log, &mut motions, &mut effects, now)?;
+    settle((log, &ids), &mut motions, &mut effects, now)?;
     let state = view(log, &effects, now)?;
     let mut pending = Vec::new();
     for m in &motions {
@@ -413,9 +446,8 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         }
         let cancel = effects
             .iter()
-            .filter(|e| state.is_live(&e.source))
-            .map(|e| (source(log, &e.source), e))
-            .find(|(a, _)| targets(a).contains(&m.act.id));
+            .map(|e| (ids[&e.source], e))
+            .find(|(a, _)| targets(a).contains(&m.act.id) && state.is_live(&a.id));
         if cancel.is_some_and(|(a, _)| matches!(a.kind, K::Revert { .. })) {
             continue;
         }

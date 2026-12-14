@@ -157,10 +157,7 @@ impl Projection {
                 .cmp(&b.effective_at)
                 .then(a.source.cmp(&b.source))
         });
-        let acts: Vec<_> = ordered
-            .iter()
-            .map(|e| (*sources[&e.source]).clone())
-            .collect();
+        let acts: Vec<_> = ordered.iter().map(|e| sources[&e.source]).collect();
         let live = crate::effects::liveness(&acts, &vec![true; acts.len()]);
         let mut state = Canon::empty();
         // Birth before references within an equal-time batch. Later births may

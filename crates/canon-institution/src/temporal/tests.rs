@@ -888,3 +888,46 @@ fn a_late_placement_is_decided_by_the_procedure_the_room_has_when_placed() {
     // Most of two would need Ben; a day without objection needs nobody.
     assert_eq!(receipt(&read, &p.id).effective_at(), Some(12 + DAY));
 }
+
+// Timing, not a check: `cargo test --release -p canon-institution --lib -- --ignored --nocapture timing`
+// (`TIMING_N=200` for one size). A club of three reads `n` proposals once, at the end: each passes with two yeses,
+// or every fourth waits on nobody's yes. The fastest of three readings is printed.
+#[test]
+#[ignore]
+fn timing_of_one_reading_by_rules_and_votes() {
+    let only: Option<i64> = std::env::var("TIMING_N").ok().and_then(|n| n.parse().ok());
+    let sizes = [10i64, 50, 200, 1000].into_iter();
+    for (n, waiting) in sizes
+        .filter(|n| only.is_none_or(|o| o == *n))
+        .flat_map(|n| [(n, false), (n, true)])
+    {
+        let c = "human:cy";
+        let (mut acts, roots) = majority_club(&[seat(c, 1, "human:founder")]);
+        for i in 0..n {
+            let at = 10 + 10 * i;
+            let [p, s] = proposal(at, A);
+            if !(waiting && i % 4 == 0) {
+                acts.extend([vote(&p.id, B, at + 1), vote(&p.id, c, at + 2)]);
+            }
+            acts.extend([p, s]);
+        }
+        let log = Log::from_acts(acts);
+        let runs = if n >= 1000 { 1 } else { 3 };
+        let took = (0..runs)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                let read = interpret(&log, &roots, 10 * n + 100).unwrap();
+                let kept = if waiting { n - (n + 3) / 4 } else { n };
+                assert_eq!(read.projection().commitments().len(), kept as usize);
+                start.elapsed()
+            })
+            .min()
+            .unwrap();
+        let shape = if waiting {
+            "a quarter waiting"
+        } else {
+            "all passed"
+        };
+        std::println!("{n:>5} rules, {shape:<17}: {took:?}");
+    }
+}
