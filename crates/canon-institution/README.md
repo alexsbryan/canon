@@ -42,7 +42,9 @@ V2 compares mechanical before/after facts to identify affected jurisdictions.
 Every required scope's procedure must carry the change. It captures the
 procedure and filing jurisdictions when a motion is submitted (its author's
 placement, written with it or later before anyone spoke to it; the motion is
-read from that placement), then admits
+read from that placement, its procedure, electorate and any consent wait
+taken at it; only the first placement places, a later one is a request of
+its own), then admits
 changes at assent time. Later admitted membership changes enter eligibility at
 their actual times; proposed grants cannot supply votes for themselves.
 

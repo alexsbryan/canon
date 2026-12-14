@@ -86,6 +86,8 @@ impl Institution {
 
 struct Motion<'a> {
     act: &'a Act,
+    /// When it was put to its rooms: its author's first placement, or its writing.
+    filed: i64,
     ready_after: i64,
     rules: Vec<(Option<Scope>, Ratify)>,
     context: Vec<Effect>,
@@ -118,8 +120,17 @@ fn targets(a: &Act) -> &[ActId] {
     }
 }
 /// The proposal `s` places, when it is its author's own placement: written with it, or later before anyone spoke
-/// to it (a carrier dates each entry after the newest it holds, and a placement names the proposal's id).
+/// to it (a carrier dates each entry after the newest it holds, and a placement names the proposal's id). Only the
+/// first such placement places it, and from then: a repeat, or a move to another room, is a request of its own.
 fn placing<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
+    let b = placed_by(log, s)?;
+    let again = |o: &&Act| matches!(&o.kind, K::Scoped { commitment, .. } if *commitment == b.id);
+    let earlier = (log.acts().iter())
+        .filter(again)
+        .any(|o| o.ts_unix < s.ts_unix && placed_by(log, o).is_some());
+    (!earlier).then_some(b)
+}
+fn placed_by<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
     let K::Scoped { commitment: id, .. } = &s.kind else {
         return None;
     };
@@ -171,11 +182,17 @@ fn cancellation<'a>(log: &'a Log, a: &Act, effects: &[Effect]) -> Vec<&'a Act> {
     targets(a).iter().filter_map(born).filter(open).collect()
 }
 
-fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<Motion<'a>, String> {
+fn motion<'a>(
+    log: &'a Log,
+    (a, filed): (&'a Act, i64),
+    effects: &[Effect],
+    at: i64,
+) -> Result<Motion<'a>, String> {
     // A request this profile cannot place is refused as unsupported: it never
     // takes effect, and it never stops the reading of anyone else's.
     let placed = |rules: Result<_, &str>| Motion {
         act: a,
+        filed,
         ready_after: at,
         rules: rules.clone().unwrap_or_default(),
         context: effects.to_vec(),
@@ -232,7 +249,7 @@ fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<M
         .into_iter()
         .map(|scope| {
             let rule = before
-                .procedure_at(scope.as_ref(), a.ts_unix)
+                .procedure_at(scope.as_ref(), filed)
                 .cloned()
                 .unwrap_or(Ratify::Standing);
             (scope, rule)
@@ -295,11 +312,10 @@ fn settle(
                 m.ready_after = at;
                 continue;
             }
-            let from = m.act.ts_unix;
             let judged = |(s, rule): &(Option<Scope>, Ratify)| Requirement {
                 scope: s.clone(),
                 rule: rule.clone(),
-                verdict: evidence.ratify_under(rule, &asked(m.act, s.as_ref(), from), at),
+                verdict: evidence.ratify_under(rule, &asked(m.act, s.as_ref(), m.filed), at),
             };
             m.decision.requirements = m.rules.iter().map(judged).collect();
             let (status, since) = crate::decision::resolve(
@@ -380,7 +396,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         effects.extend(applied.iter().map(|&&(_, a, _)| effect(&a.id, at)));
         let before = effects.clone();
         for &&(_, a, _) in &asked {
-            motions.push(motion(log, a, &before, at)?);
+            motions.push(motion(log, (a, placed(a)), &before, at)?);
         }
         // A still-pending proposal may be withdrawn before same-time assent
         // makes it a rule. Previously settled rules are never reopened here.
@@ -428,7 +444,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         pending.push(json!({"id":m.act.id, "text":text, "actor":m.act.actor, "status":status, "scope":state.scope_of(&m.act.id), "asserted_at":m.act.ts_unix}));
     }
     let waiting = (motions.iter()).filter(|m| m.decision.status == State::Proposed);
-    let asked = waiting.flat_map(|m| m.rules.iter().map(|(_, r)| (r, m.act.ts_unix)));
+    let asked = waiting.flat_map(|m| m.rules.iter().map(|(_, r)| (r, m.filed)));
     let next = (asked.flat_map(|(r, at)| waits(r, at, &effects)))
         .filter(|t| *t > now)
         .min();

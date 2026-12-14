@@ -36,6 +36,19 @@ renames that heading to the version, and its section becomes the release notes
   placement now reads that proposal as placed in its room; a placement after
   someone spoke to the proposal, or by anyone but its author, is a request of
   its own, as before.
+- A proposal placed after it was written is put to its room when placed, not
+  when written: the room's procedure, who holds the room, and the start of a
+  consent wait are all read at the placement. Before, a proposal written
+  while a club was two and placed after it grew to four was counted against
+  the two, and a one-day wait counted from the writing could end the moment
+  the proposal was placed. Only the author's first placement places it, and
+  only once its time has come: a later one into the same room changes
+  nothing, a later move to another room is a request of its own, judged as
+  any other, and a placement dated after the reading is not read. Before, a
+  repeated placement moved the proposal's reading to the newest one, even one
+  dated in the future, so a decided rule could read as undecided and its
+  effective time could move. A record whose proposals were each placed once,
+  in the second they were written, reads as before.
 
 ### Added
 

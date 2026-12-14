@@ -775,3 +775,116 @@ fn a_proposal_placed_in_two_rooms_at_once_is_refused_and_the_rest_is_read() {
     );
     assert_eq!(receipt(&result, &q.id).effective_at, Some(8));
 }
+
+const DAY: i64 = 86_400;
+// A club that decides by one day without objection. Ada's proposal is written at 5 and first placed in the club at
+// `placed`, `again` a second placement there. Read at `at`: when it took effect, and when the reading can next change.
+fn consent_read(placed: i64, again: Option<i64>, at: i64) -> (Option<i64>, Option<i64>) {
+    let (mut acts, mut roots) = majority_club(&[]);
+    let rule = act(
+        ActKind::Ratification {
+            scope: Some(scope()),
+            rule: Ratify::Consent { days: 1 },
+            text: "One day to object".into(),
+            governs: Some(Governs::All),
+            personal: None,
+        },
+        1,
+        A,
+    );
+    roots.effects[2].source = rule.id.clone();
+    acts[2] = rule;
+    let [p, s] = proposal(5, A);
+    acts.extend([p.clone(), act(s.kind.clone(), placed, A)]);
+    acts.extend(again.map(|t| act(s.kind, t, A)));
+    let read = interpret(&Log::from_acts(acts), &roots, at).unwrap();
+    (receipt(&read, &p.id).effective_at(), read.next)
+}
+
+#[test]
+fn a_late_placement_starts_its_wait_and_its_electorate_from_the_placement() {
+    assert_eq!(consent_read(5, None, DAY + 6).0, Some(DAY + 5));
+    let placed = DAY + 6;
+    assert_eq!(
+        consent_read(placed, None, placed),
+        (None, Some(placed + DAY))
+    );
+    assert_eq!(
+        consent_read(placed, None, placed + DAY),
+        (Some(placed + DAY), None)
+    );
+}
+
+#[test]
+fn a_second_placement_in_the_same_room_changes_nothing_before_or_after_it_is_written() {
+    let again = 99_999;
+    assert_eq!(consent_read(5, Some(again), DAY + 6).0, Some(DAY + 5));
+    assert_eq!(consent_read(5, Some(again), again + 1).0, Some(DAY + 5));
+}
+
+#[test]
+fn moving_a_placed_proposal_to_another_room_is_a_request_of_its_own() {
+    let (mut acts, roots) = majority_club(&[]);
+    let [p, s] = proposal(5, A);
+    let moved = act(
+        ActKind::Scoped {
+            commitment: p.id.clone(),
+            scope: Scope::new("elsewhere").unwrap(),
+        },
+        7,
+        A,
+    );
+    acts.extend([p.clone(), s, moved.clone(), vote(&p.id, B, 8)]);
+    let read = interpret(&Log::from_acts(acts), &roots, 10).unwrap();
+    // Nobody holds the other room, so the move is refused there; the proposal stays in the club, and passes there.
+    assert_eq!(
+        receipt(&read, &moved.id).unsupported(),
+        Some("jurisdiction has no established electorate; supply initial arrangements")
+    );
+    assert_eq!(receipt(&read, &p.id).effective_at, Some(8));
+    assert_eq!(read.projection().scope_of(&p.id), Some(&scope()));
+}
+
+// Drafted while the club was two and placed after it grew to four, a proposal is counted against the four.
+#[test]
+fn a_late_placement_is_counted_against_the_club_as_it_stood_when_placed() {
+    let joined = [
+        seat("human:cy", 20, "human:founder"),
+        seat("human:dee", 20, "human:founder"),
+    ];
+    let (mut acts, roots) = majority_club(&joined);
+    let [p, s] = proposal(5, A);
+    acts.extend([p.clone(), act(s.kind, 21, A), vote(&p.id, B, 22)]);
+    let read = interpret(&Log::from_acts(acts.clone()), &roots, 23).unwrap();
+    assert_eq!(
+        receipt(&read, &p.id).effective_at(),
+        None,
+        "two of four is not most of the club"
+    );
+    acts.push(vote(&p.id, "human:cy", 24));
+    let read = interpret(&Log::from_acts(acts), &roots, 25).unwrap();
+    assert_eq!(receipt(&read, &p.id).effective_at(), Some(24));
+}
+
+// The club changes how it decides between a proposal's writing and its placement: the placement's procedure decides.
+#[test]
+fn a_late_placement_is_decided_by_the_procedure_the_room_has_when_placed() {
+    let (mut acts, roots) = majority_club(&[]);
+    let consent = act(
+        ActKind::Ratification {
+            scope: Some(scope()),
+            rule: Ratify::Consent { days: 1 },
+            text: "One day to object".into(),
+            governs: Some(Governs::All),
+            personal: None,
+        },
+        10,
+        A,
+    );
+    let [p, s] = proposal(5, A);
+    let changed = vote(&consent.id, B, 11);
+    acts.extend([p.clone(), consent, changed, act(s.kind, 12, A)]);
+    let read = interpret(&Log::from_acts(acts), &roots, 12 + DAY).unwrap();
+    // Most of two would need Ben; a day without objection needs nobody.
+    assert_eq!(receipt(&read, &p.id).effective_at(), Some(12 + DAY));
+}
