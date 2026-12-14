@@ -1,5 +1,5 @@
 //! One conjunction rule for the compatibility and temporal interpreters.
-use canon_core::Verdict;
+use canon_core::{Act, Proposal, Scope, Verdict};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -26,4 +26,15 @@ pub(crate) fn resolve<'a>(
         status,
         (status == AdmissionState::Admitted).then_some(since),
     )
+}
+
+/// `a` put to `scope`, from `at`.
+pub(crate) fn asked<'a>(a: &'a Act, scope: Option<&'a Scope>, at: i64) -> Proposal<'a> {
+    let (id, actor) = (&a.id, a.actor.as_str());
+    Proposal {
+        id,
+        scope,
+        at,
+        actor,
+    }
 }

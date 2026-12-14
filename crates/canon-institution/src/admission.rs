@@ -5,7 +5,8 @@ use alloc::{
     vec::Vec,
 };
 
-use canon_core::{Act, ActId, ActKind, Canon, Log, Proposal, Scope, Status, Verdict};
+use crate::AdmissionState as State;
+use canon_core::{Act, ActId, ActKind as K, Canon, Log, Scope, Status, Verdict};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -18,7 +19,7 @@ struct Requirement {
 #[derive(Debug, Serialize)]
 struct Admission {
     act: ActId,
-    status: crate::AdmissionState,
+    status: State,
     because: &'static str,
     requirements: Vec<Requirement>,
 }
@@ -41,7 +42,7 @@ fn effects(
 ) -> Result<BTreeSet<Scope>, String> {
     let mut scopes = BTreeSet::new();
     match &target.kind {
-        ActKind::Assert { .. } | ActKind::Supersede { .. } => {
+        K::Assert { .. } | K::Supersede { .. } => {
             let c = basis
                 .get(&target.id)
                 .ok_or_else(|| format!("unknown commitment {}", target.id))?;
@@ -49,7 +50,7 @@ fn effects(
                 scopes.insert(scope_of(basis, &target.id)?);
             }
         }
-        ActKind::Retract { target: id, .. } => {
+        K::Retract { target: id, .. } => {
             if act.id == target.id && !inverse {
                 let source = original
                     .get(id)
@@ -58,7 +59,7 @@ fn effects(
             }
             scopes.insert(scope_of(basis, id)?);
         }
-        ActKind::Revert { targets, .. } => {
+        K::Revert { targets, .. } => {
             if !walking.insert(target.id.clone()) {
                 return Err("cyclic reversal targets".into());
             }
@@ -70,8 +71,8 @@ fn effects(
             }
             walking.remove(&target.id);
         }
-        ActKind::Grant { holder, scope, .. } | ActKind::Withdraw { holder, scope, .. } => {
-            let withdrawal = matches!(target.kind, ActKind::Withdraw { .. });
+        K::Grant { holder, scope, .. } | K::Withdraw { holder, scope, .. } => {
+            let withdrawal = matches!(target.kind, K::Withdraw { .. });
             if !((withdrawal != inverse) && holder == &act.actor) {
                 scopes.insert(scope.clone());
                 if withdrawal {
@@ -85,7 +86,7 @@ fn effects(
                 }
             }
         }
-        ActKind::Scoped { commitment, scope } => {
+        K::Scoped { commitment, scope } => {
             if inverse {
                 return Err("undo of a placement needs its pre-act jurisdiction; unsupported in this fixed-basis round".into());
             }
@@ -108,16 +109,8 @@ fn admit(
         .into_iter()
         .map(|scope| {
             let rule = basis.ratification_for_at(Some(&scope), act.ts_unix);
-            let verdict = evidence.ratify_under(
-                rule,
-                &Proposal {
-                    id: &act.id,
-                    scope: Some(&scope),
-                    at: act.ts_unix,
-                    actor: &act.actor,
-                },
-                at,
-            );
+            let asked = crate::decision::asked(act, Some(&scope), act.ts_unix);
+            let verdict = evidence.ratify_under(rule, &asked, at);
             Requirement { scope, verdict }
         })
         .collect();
@@ -166,7 +159,7 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
     voting.extend(
         requests
             .iter()
-            .filter(|a| matches!(a.kind, ActKind::Position { .. }))
+            .filter(|a| matches!(a.kind, K::Position { .. }))
             .map(|a| (*a).clone()),
     );
     let evidence = Log::from_acts(voting).derive_at(at);
@@ -183,26 +176,17 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
     let mut admitted = basis.acts().to_vec();
     let mut admissions = Vec::new();
     for act in requests {
-        if matches!(
-            act.kind,
-            ActKind::Position { .. } | ActKind::Annotation { .. }
-        ) {
+        if matches!(act.kind, K::Position { .. } | K::Annotation { .. }) {
             admitted.push(act.clone());
             continue;
         }
         if changes_phase {
             return Err("assent changes an existing rule's phase in the same round as a mutation; establish a fresh basis first".into());
         }
-        let scopes = effects(
-            act,
-            act,
-            &established,
-            &original,
-            &mut BTreeSet::new(),
-            false,
-        )?;
+        let mut walking = BTreeSet::new();
+        let scopes = effects(act, act, &established, &original, &mut walking, false)?;
         let decision = admit(act, scopes, &established, &evidence, at);
-        if decision.status == crate::AdmissionState::Admitted {
+        if decision.status == State::Admitted {
             admitted.push(act.clone());
         }
         admissions.push(decision);
@@ -214,7 +198,7 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
     }
     let accepted: BTreeSet<_> = admissions
         .iter()
-        .filter(|a| a.status == crate::AdmissionState::Admitted)
+        .filter(|a| a.status == State::Admitted)
         .map(|a| &a.act)
         .collect();
     let ungoverned = projected.ungoverned();

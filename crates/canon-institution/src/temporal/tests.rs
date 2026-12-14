@@ -1,5 +1,5 @@
 use super::*;
-use canon_core::{Governs, Pull};
+use canon_core::{ActKind, Governs, Pull};
 const A: &str = "human:ada";
 const B: &str = "human:ben";
 const AGENT: &str = "agent:scribe";

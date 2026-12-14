@@ -1,5 +1,5 @@
 use super::*;
-use canon_core::{Governs, Pull, Ratify};
+use canon_core::{ActKind, Governs, Pull, Ratify};
 
 const ADA: &str = "human:ada";
 const BEN: &str = "human:ben";

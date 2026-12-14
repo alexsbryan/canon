@@ -1,13 +1,13 @@
 //! Source-linked temporal admission. The fixed-basis v1 reader remains available.
-use crate::AdmissionState as State;
+use crate::{decision::asked, AdmissionState as State};
 use alloc::{
     collections::{BTreeMap, BTreeSet},
     string::{String, ToString},
     vec::Vec,
 };
 use canon_core::{
-    Act, ActId, ActKind, Between, Commitment, Effect, Log, Projection, Proposal, Ratify, Scope,
-    Status, Verdict,
+    Act, ActId, ActKind as K, Between, Commitment, Effect, Log, Projection, Ratify, Scope, Status,
+    Verdict,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -24,7 +24,7 @@ pub struct Arrangements {
 #[derive(Debug, Serialize)]
 pub struct Decision {
     source: ActId,
-    status: crate::AdmissionState,
+    status: State,
     effective_at: Option<i64>,
     requirements: Vec<Requirement>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -38,7 +38,7 @@ impl Decision {
     pub fn source(&self) -> &ActId {
         &self.source
     }
-    pub fn status(&self) -> crate::AdmissionState {
+    pub fn status(&self) -> State {
         self.status
     }
     pub fn effective_at(&self) -> Option<i64> {
@@ -91,8 +91,15 @@ struct Motion<'a> {
     context: Vec<Effect>,
     decision: Decision,
 }
+fn effect(source: &ActId, effective_at: i64) -> Effect {
+    let source = source.clone();
+    Effect {
+        source,
+        effective_at,
+    }
+}
 fn is_birth(a: &Act) -> bool {
-    matches!(a.kind, ActKind::Assert { .. } | ActKind::Supersede { .. })
+    matches!(a.kind, K::Assert { .. } | K::Supersede { .. })
 }
 fn source<'a>(log: &'a Log, id: &ActId) -> &'a Act {
     (log.acts().iter().find(|a| a.id == *id)).expect("validated effect source")
@@ -100,28 +107,25 @@ fn source<'a>(log: &'a Log, id: &ActId) -> &'a Act {
 fn is_evidence(a: &Act) -> bool {
     matches!(
         a.kind,
-        ActKind::Position { .. }
-            | ActKind::Question { .. }
-            | ActKind::Annotation { .. }
-            | ActKind::Key { .. }
+        K::Position { .. } | K::Question { .. } | K::Annotation { .. } | K::Key { .. }
     )
 }
 fn targets(a: &Act) -> &[ActId] {
     match &a.kind {
-        ActKind::Retract { target, .. } => core::slice::from_ref(target),
-        ActKind::Revert { targets, .. } => targets,
+        K::Retract { target, .. } => core::slice::from_ref(target),
+        K::Revert { targets, .. } => targets,
         _ => &[],
     }
 }
 /// The proposal `s` places, when it is its author's own placement: written with it, or later before anyone spoke
 /// to it (a carrier dates each entry after the newest it holds, and a placement names the proposal's id).
 fn placing<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
-    let ActKind::Scoped { commitment: id, .. } = &s.kind else {
+    let K::Scoped { commitment: id, .. } = &s.kind else {
         return None;
     };
     let spoke = |c: &Act| match &c.kind {
-        ActKind::Position { about, .. } => about == id.as_str(),
-        ActKind::Supersede { old, .. } => old.contains(id),
+        K::Position { about, .. } => about == id.as_str(),
+        K::Supersede { old, .. } => old.contains(id),
         _ => targets(c).contains(id),
     };
     let quiet = !(log.acts().iter()).any(|c| c.ts_unix <= s.ts_unix && spoke(c));
@@ -134,7 +138,7 @@ fn birth_scope(log: &Log, a: &Act) -> Option<Option<Scope>> {
     let found: BTreeSet<_> = (log.acts().iter())
         .filter(|s| placing(log, s).is_some_and(|b| b.id == a.id))
         .filter_map(|s| match &s.kind {
-            ActKind::Scoped { scope, .. } => Some(scope.clone()),
+            K::Scoped { scope, .. } => Some(scope.clone()),
             _ => None,
         })
         .collect();
@@ -147,17 +151,13 @@ fn view(log: &Log, effects: &[Effect], at: i64) -> Result<Projection, String> {
 // Describe the actual changed objects. Repeal, undo, placement and electorate
 // changes all feed this same requirement calculation, without per-verb powers.
 fn changed<'a, T: PartialEq>(before: &'a [T], after: &'a [T]) -> impl Iterator<Item = &'a T> {
-    before
-        .iter()
-        .chain(after)
-        .filter(move |v| !before.contains(v) || !after.contains(v))
+    (before.iter().chain(after)).filter(move |v| !before.contains(v) || !after.contains(v))
 }
 
 fn jurisdictions(before: &Projection, after: &Projection) -> BTreeSet<Option<Scope>> {
     let scope = |c: &Commitment| before.scope_of(c.id()).or(after.scope_of(c.id())).cloned();
-    let mut scopes: BTreeSet<_> = changed(before.commitments(), after.commitments())
-        .map(scope)
-        .collect();
+    let commitments = changed(before.commitments(), after.commitments());
+    let mut scopes: BTreeSet<_> = commitments.map(scope).collect();
     scopes.extend(changed(before.bindings(), after.bindings()).map(|(_, s)| Some(s.clone())));
     scopes.extend(changed(before.grants(), after.grants()).map(|g| Some(g.scope.clone())));
     scopes.extend(changed(before.ratifications(), after.ratifications()).map(|r| r.scope.clone()));
@@ -166,11 +166,9 @@ fn jurisdictions(before: &Projection, after: &Projection) -> BTreeSet<Option<Sco
 }
 
 fn cancellation<'a>(log: &'a Log, a: &Act, effects: &[Effect]) -> Vec<&'a Act> {
-    targets(a)
-        .iter()
-        .filter_map(|id| log.acts().iter().find(|b| b.id == *id && is_birth(b)))
-        .filter(|b| !effects.iter().any(|e| e.source == b.id))
-        .collect()
+    let born = |id: &ActId| log.acts().iter().find(|b| b.id == *id && is_birth(b));
+    let open = |b: &&Act| !effects.iter().any(|e| e.source == b.id);
+    targets(a).iter().filter_map(born).filter(open).collect()
 }
 
 fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<Motion<'a>, String> {
@@ -191,10 +189,7 @@ fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<M
     };
     let before = view(log, effects, at)?;
     let mut preview = effects.to_vec();
-    preview.push(Effect {
-        source: a.id.clone(),
-        effective_at: at,
-    });
+    preview.push(effect(&a.id, at));
     let after = view(log, &preview, at)?;
     let old = serde_json::to_value(&before).expect("projection serializes");
     let new = serde_json::to_value(&after).expect("projection serializes");
@@ -205,7 +200,7 @@ fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<M
             "effect changes an institutional object this profile cannot yet classify",
         )));
     }
-    let personal_exit = matches!(&a.kind, ActKind::Withdraw { holder, .. } if holder == &a.actor);
+    let personal_exit = matches!(&a.kind, K::Withdraw { holder, .. } if holder == &a.actor);
     let cancelled = cancellation(log, a, effects);
     let personal_cancel = !cancelled.is_empty()
         && cancelled.len() == targets(a).len()
@@ -275,7 +270,7 @@ fn context(log: &Log, m: &Motion<'_>, effects: &[Effect], at: i64) -> Result<Pro
         // after their admitted effective times; an unadmitted grant never votes.
         if !matches!(
             a.kind,
-            ActKind::Ratification { .. } | ActKind::Policy { .. } | ActKind::Scoped { .. }
+            K::Ratification { .. } | K::Policy { .. } | K::Scoped { .. }
         ) {
             selected.push(e.clone());
         }
@@ -291,10 +286,7 @@ fn settle(
 ) -> Result<(), String> {
     loop {
         let mut completed = false;
-        for m in motions
-            .iter_mut()
-            .filter(|m| m.decision.status == crate::AdmissionState::Proposed)
-        {
+        for m in (motions.iter_mut()).filter(|m| m.decision.status == State::Proposed) {
             let evidence = context(log, m, effects, at)?;
             let cancelled = effects.iter().any(|e| {
                 evidence.is_live(&e.source) && targets(source(log, &e.source)).contains(&m.act.id)
@@ -303,37 +295,23 @@ fn settle(
                 m.ready_after = at;
                 continue;
             }
-            m.decision.requirements = m
-                .rules
-                .iter()
-                .map(|(scope, rule)| Requirement {
-                    scope: scope.clone(),
-                    rule: rule.clone(),
-                    verdict: evidence.ratify_under(
-                        rule,
-                        &Proposal {
-                            id: &m.act.id,
-                            scope: scope.as_ref(),
-                            at: m.act.ts_unix,
-                            actor: &m.act.actor,
-                        },
-                        at,
-                    ),
-                })
-                .collect();
+            let from = m.act.ts_unix;
+            let judged = |(s, rule): &(Option<Scope>, Ratify)| Requirement {
+                scope: s.clone(),
+                rule: rule.clone(),
+                verdict: evidence.ratify_under(rule, &asked(m.act, s.as_ref(), from), at),
+            };
+            m.decision.requirements = m.rules.iter().map(judged).collect();
             let (status, since) = crate::decision::resolve(
                 m.decision.requirements.iter().map(|r| &r.verdict),
                 m.ready_after,
             );
             m.decision.status = status;
             if let Some(since) = since {
-                effects.push(Effect {
-                    source: m.act.id.clone(),
-                    effective_at: since,
-                });
+                effects.push(effect(&m.act.id, since));
                 m.decision.effective_at = Some(since);
                 completed = true;
-            } else if status == crate::AdmissionState::Proposed {
+            } else if status == State::Proposed {
                 // A later authority reversal must not backdate an admission
                 // that this interpreter already observed could not pass.
                 m.ready_after = at;
@@ -359,8 +337,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         .partition(|e| e.effective_at <= arrangements.boundary);
     view(log, &effects, arrangements.boundary)?;
     let unknown = |id: &ActId| !log.acts().iter().any(|a| a.id == *id);
-    let later: BTreeMap<_, _> = later
-        .into_iter()
+    let later: BTreeMap<_, _> = (later.into_iter())
         .map(|e| (e.source, e.effective_at))
         .collect();
     if later.keys().any(unknown) {
@@ -400,11 +377,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
             (remaining[i..].iter().position(|a| a.0 != at)).map_or(remaining.len(), |n| i + n);
         let (applied, asked): (Vec<_>, Vec<_>) = (remaining[i..end].iter())
             .partition(|&&(_, a, stated)| stated || is_evidence(a) || placing(log, a).is_some());
-        let effect = |&&(_, a, _): &&(i64, &Act, bool)| Effect {
-            source: a.id.clone(),
-            effective_at: at,
-        };
-        effects.extend(applied.iter().map(effect));
+        effects.extend(applied.iter().map(|&&(_, a, _)| effect(&a.id, at)));
         let before = effects.clone();
         for &&(_, a, _) in &asked {
             motions.push(motion(log, a, &before, at)?);
@@ -427,7 +400,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
             .filter(|e| state.is_live(&e.source))
             .map(|e| (source(log, &e.source), e))
             .find(|(a, _)| targets(a).contains(&m.act.id));
-        if cancel.is_some_and(|(a, _)| matches!(a.kind, ActKind::Revert { .. })) {
+        if cancel.is_some_and(|(a, _)| matches!(a.kind, K::Revert { .. })) {
             continue;
         }
         let status = if let Some((_, e)) = cancel {
@@ -449,7 +422,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
             }
         };
         let text = match &m.act.kind {
-            ActKind::Assert { text, .. } | ActKind::Supersede { text, .. } => text,
+            K::Assert { text, .. } | K::Supersede { text, .. } => text,
             _ => unreachable!(),
         };
         pending.push(json!({"id":m.act.id, "text":text, "actor":m.act.actor, "status":status, "scope":state.scope_of(&m.act.id), "asserted_at":m.act.ts_unix}));
