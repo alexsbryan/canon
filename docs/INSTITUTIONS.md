@@ -107,7 +107,9 @@ admission's `effective_at` is January 5. Those answer different questions:
 when someone wrote it, and when the house agreed to it.
 
 Exit status `0` means the reader completed. Read the individual decisions:
-a completed reading can contain pending or refused requests. Exit status `2`
+a completed reading can contain pending or refused requests. A request the
+reader cannot place, such as a rule in a room nobody holds, is refused with an
+`unsupported` reason; it doesn't stop the rest of the reading. Exit status `2`
 means it could not judge; the reason is printed on standard error.
 
 ## The starting agreement
@@ -133,6 +135,11 @@ entry in the [record](../examples/institution-house/record/acts.jsonl): Mira's
 seat, Sam's seat, and their shared decision procedure. `effective_at` says
 when that starting fact took effect. `pending` lists any existing proposals
 still awaiting a decision at the boundary; this house has none yet.
+
+A group that decides some facts outside the record, such as who belongs, can
+list each later one as an effect with an `effective_at` after the boundary.
+The reader applies it at that time without asking anyone's assent; the effect
+can't take effect before the entry it names was written.
 
 Listing those entries means “we accept these as our starting facts.” The
 reader checks that the references are usable; the group supplies the agreement

@@ -256,8 +256,9 @@ electorate. Within such a domain its default procedure is standing when none
 has been declared. It uses explicit grants, not legacy personal-name namespace
 expansion; the legacy `governs` shortcut does not bypass v2 admission. These
 are choices of the named optional interpretation, not new core laws.
-Institutional objects this profile cannot classify produce an error rather
-than invented authority. This is not a complete rights catalogue or automatic
+A request this profile cannot place (in no held room, in two rooms at once,
+or changing an object it cannot classify) is refused as unsupported rather
+than given invented authority, and the rest of the record is still judged. This is not a complete rights catalogue or automatic
 migration of arbitrary institutions.
 
 Initial arrangements must be agreed and retained alongside the record. The

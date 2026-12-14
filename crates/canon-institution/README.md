@@ -27,7 +27,9 @@ target/debug/canon-institution --arrangements arrangements.json --log acts.jsonl
 The v2 manifest is `Arrangements { boundary, effects, pending }`: explicit
 initial facts with source IDs and effective times, plus pending source IDs.
 It is an agreed trust root, not authority inferred from an empty record or an
-automatic migration from any legacy history. Retain it with the record. Both
+automatic migration from any legacy history. An effect may be stated for after
+the boundary: a fact the group decides outside the record, such as who joined
+or left, applied at its time without anyone's assent. Retain it with the record. Both
 manifest and record are fingerprinted in the result. Unknown manifest/effect
 fields are refused rather than silently ignored.
 
@@ -74,8 +76,9 @@ catalogue. It requires explicitly scoped changes and an established human
 electorate. In a known domain, standing is the default if no procedure was
 declared. Authority comes from explicit grants, not legacy personal-name
 namespace expansion; legacy `governs` shortcuts do not bypass v2 admission.
-Objects it cannot classify are reported as unsupported, not assigned invented
-authority. Transfers do not automatically reroute already-filed motions.
+A request it cannot place (in no held room, in two rooms at once, or changing
+an object it cannot classify) is refused with an `unsupported` reason, not
+assigned invented authority, and the rest of the record is still read. Transfers do not automatically reroute already-filed motions.
 
 The production CLI and existing APIs still use the compatible legacy adapter,
 with their former clock choices. Adopting v2 for a community is a deliberate

@@ -1,6 +1,7 @@
 //! Source-linked temporal admission. The fixed-basis v1 reader remains available.
+use crate::AdmissionState as State;
 use alloc::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     string::{String, ToString},
     vec::Vec,
 };
@@ -25,8 +26,14 @@ pub struct Decision {
     status: crate::AdmissionState,
     effective_at: Option<i64>,
     requirements: Vec<Requirement>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unsupported: Option<String>,
 }
 impl Decision {
+    /// Why this profile could not place the request, if that refused it.
+    pub fn unsupported(&self) -> Option<&str> {
+        self.unsupported.as_deref()
+    }
     pub fn source(&self) -> &ActId {
         &self.source
     }
@@ -83,10 +90,7 @@ fn is_birth(a: &Act) -> bool {
     matches!(a.kind, ActKind::Assert { .. } | ActKind::Supersede { .. })
 }
 fn source<'a>(log: &'a Log, id: &ActId) -> &'a Act {
-    log.acts()
-        .iter()
-        .find(|a| a.id == *id)
-        .expect("validated effect source")
+    (log.acts().iter().find(|a| a.id == *id)).expect("validated effect source")
 }
 fn is_evidence(a: &Act) -> bool {
     matches!(
@@ -104,7 +108,9 @@ fn targets(a: &Act) -> &[ActId] {
         _ => &[],
     }
 }
-fn birth_scope(log: &Log, a: &Act) -> Result<Option<Scope>, String> {
+/// The one jurisdiction a proposal was placed in as it was written, if any;
+/// `None` when it was placed in two.
+fn birth_scope(log: &Log, a: &Act) -> Option<Option<Scope>> {
     let found: BTreeSet<_> = log
         .acts()
         .iter()
@@ -117,10 +123,7 @@ fn birth_scope(log: &Log, a: &Act) -> Result<Option<Scope>, String> {
             _ => None,
         })
         .collect();
-    if found.len() > 1 {
-        return Err("a proposal has conflicting initial jurisdictions".into());
-    }
-    Ok(found.into_iter().next())
+    (found.len() <= 1).then(|| found.into_iter().next())
 }
 fn initial_place(log: &Log, a: &Act) -> bool {
     matches!(&a.kind, ActKind::Scoped { commitment, .. } if log.acts().iter().any(|b| b.id == *commitment && is_birth(b) && b.actor == a.actor && b.ts_unix == a.ts_unix))
@@ -172,6 +175,21 @@ fn cancellation<'a>(log: &'a Log, a: &Act, effects: &[Effect]) -> Vec<&'a Act> {
 }
 
 fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<Motion<'a>, String> {
+    // A request this profile cannot place is refused as unsupported: it never
+    // takes effect, and it never stops the reading of anyone else's.
+    let placed = |rules: Result<_, &str>| Motion {
+        act: a,
+        ready_after: at,
+        rules: rules.clone().unwrap_or_default(),
+        context: effects.to_vec(),
+        decision: Decision {
+            source: a.id.clone(),
+            status: (rules.as_ref()).map_or(State::Refused, |_| State::Proposed),
+            effective_at: None,
+            requirements: Vec::new(),
+            unsupported: rules.err().map(Into::into),
+        },
+    };
     let before = view(log, effects, at)?;
     let mut preview = effects.to_vec();
     preview.push(Effect {
@@ -192,9 +210,9 @@ fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<M
         .contains(&k.as_str())
             && old[k] != new[k]
     }) {
-        return Err(
-            "effect changes an institutional object this profile cannot yet classify".into(),
-        );
+        return Ok(placed(Err(
+            "effect changes an institutional object this profile cannot yet classify",
+        )));
     }
     let personal_exit = matches!(&a.kind, ActKind::Withdraw { holder, .. } if holder == &a.actor);
     let cancelled = cancellation(log, a, effects);
@@ -208,18 +226,23 @@ fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<M
     };
     if !(personal_exit || personal_cancel) {
         for b in cancelled {
-            scopes.insert(before.scope_of(&b.id).cloned().or(birth_scope(log, b)?));
+            let Some(born) = birth_scope(log, b) else {
+                return Ok(placed(Err(
+                    "a proposal has conflicting initial jurisdictions",
+                )));
+            };
+            scopes.insert(before.scope_of(&b.id).cloned().or(born));
         }
     }
     if scopes
         .iter()
         .any(|s| s.is_none() || before.holders_at(s.as_ref(), at).is_empty())
     {
-        return Err(
-            "jurisdiction has no established electorate; supply initial arrangements".into(),
-        );
+        return Ok(placed(Err(
+            "jurisdiction has no established electorate; supply initial arrangements",
+        )));
     }
-    let rules = scopes
+    Ok(placed(Ok(scopes
         .into_iter()
         .map(|scope| {
             let rule = before
@@ -228,19 +251,7 @@ fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<M
                 .unwrap_or(Ratify::Standing);
             (scope, rule)
         })
-        .collect();
-    Ok(Motion {
-        act: a,
-        ready_after: at,
-        rules,
-        context: effects.to_vec(),
-        decision: Decision {
-            source: a.id.clone(),
-            status: crate::AdmissionState::Proposed,
-            effective_at: None,
-            requirements: Vec::new(),
-        },
-    })
+        .collect())))
 }
 
 fn context(log: &Log, m: &Motion<'_>, effects: &[Effect], at: i64) -> Result<Projection, String> {
@@ -337,55 +348,54 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     if !verified.unverified.is_empty() {
         return Err("source contains unverified acts".into());
     }
-    let mut effects = arrangements.effects.clone();
+    // An effect stated for after the boundary is a fact the group decides
+    // outside the record (who belongs, say): applied at its time, unasked.
+    let (mut effects, later): (Vec<_>, Vec<_>) = (arrangements.effects.iter().cloned())
+        .partition(|e| e.effective_at <= arrangements.boundary);
     view(log, &effects, arrangements.boundary)?;
+    let unknown = |id: &ActId| !log.acts().iter().any(|a| a.id == *id);
+    let later: BTreeMap<_, _> = later
+        .into_iter()
+        .map(|e| (e.source, e.effective_at))
+        .collect();
+    if later.keys().any(unknown) {
+        return Err("an initial effect names no source record".into());
+    }
     let mut motions = Vec::new();
-    let roots: BTreeSet<_> = effects.iter().map(|e| e.source.clone()).collect();
-    if arrangements
-        .pending
-        .iter()
-        .any(|id| roots.contains(id) || !log.acts().iter().any(|a| a.id == *id))
-    {
+    let roots: BTreeSet<_> = arrangements.effects.iter().map(|e| &e.source).collect();
+    if (arrangements.pending.iter()).any(|id| roots.contains(id) || unknown(id)) {
         return Err("pending arrangement must name an unselected source record".into());
     }
-    let mut remaining: Vec<_> = log
-        .acts()
-        .iter()
-        .filter(|a| {
-            !roots.contains(&a.id)
-                && a.ts_unix <= now
-                && (a.ts_unix > arrangements.boundary || arrangements.pending.contains(&a.id))
-        })
-        .collect();
     // Unselected births already pending at activation remain proposals under
     // the declared arrangements, rather than silently becoming active.
-    remaining.sort_by(|a, b| {
-        a.ts_unix
-            .max(arrangements.boundary)
-            .cmp(&b.ts_unix.max(arrangements.boundary))
-            .then(a.id.cmp(&b.id))
-    });
+    let mut remaining: Vec<_> = (log.acts().iter())
+        .filter_map(|a| match later.get(&a.id).copied() {
+            Some(at) => (at <= now).then_some((at, a, true)),
+            None => (!roots.contains(&&a.id)
+                && a.ts_unix <= now
+                && (a.ts_unix > arrangements.boundary || arrangements.pending.contains(&a.id)))
+            .then_some((a.ts_unix.max(arrangements.boundary), a, false)),
+        })
+        .collect();
+    remaining.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.id.cmp(&b.1.id)));
     let mut i = 0;
     while i < remaining.len() {
-        let at = remaining[i].ts_unix.max(arrangements.boundary);
+        let at = remaining[i].0;
         settle(log, &mut motions, &mut effects, at)?;
         let end = remaining[i..]
             .iter()
-            .position(|a| a.ts_unix.max(arrangements.boundary) != at)
+            .position(|a| a.0 != at)
             .map_or(remaining.len(), |n| i + n);
-        for a in &remaining[i..end] {
-            if is_evidence(a) || initial_place(log, a) {
-                effects.push(Effect {
-                    source: a.id.clone(),
-                    effective_at: at,
-                });
-            }
-        }
+        let (applied, asked): (Vec<_>, Vec<_>) = (remaining[i..end].iter())
+            .partition(|&&(_, a, stated)| stated || is_evidence(a) || initial_place(log, a));
+        let effect = |&&(_, a, _): &&(i64, &Act, bool)| Effect {
+            source: a.id.clone(),
+            effective_at: at,
+        };
+        effects.extend(applied.iter().map(effect));
         let before = effects.clone();
-        for a in &remaining[i..end] {
-            if !(is_evidence(a) || initial_place(log, a)) {
-                motions.push(motion(log, a, &before, at)?);
-            }
+        for &&(_, a, _) in &asked {
+            motions.push(motion(log, a, &before, at)?);
         }
         // A still-pending proposal may be withdrawn before same-time assent
         // makes it a rule. Previously settled rules are never reopened here.
@@ -410,14 +420,15 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         }
         let status = if let Some((_, e)) = cancel {
             Status::Retracted { at: e.effective_at }
-        } else if let Some((at, by, why)) =
-            m.decision
-                .requirements
-                .iter()
-                .find_map(|r| match &r.verdict {
-                    Verdict::Refused { at, by, why, .. } => Some((*at, by.clone(), why.clone())),
-                    _ => None,
-                })
+        } else if let Some((at, by, why)) = (m.decision.requirements.iter())
+            .find_map(|r| match &r.verdict {
+                Verdict::Refused { at, by, why, .. } => Some((*at, by.clone(), why.clone())),
+                _ => None,
+            })
+            .or_else(|| {
+                let why = m.decision.unsupported.clone()?;
+                Some((m.act.ts_unix, "shared-assent-v2".into(), why))
+            })
         {
             Status::Refused { at, by, why }
         } else {
@@ -431,15 +442,12 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         };
         pending.push(json!({"id":m.act.id, "text":text, "actor":m.act.actor, "status":status, "scope":state.scope_of(&m.act.id), "asserted_at":m.act.ts_unix}));
     }
+    let manifest = serde_json::to_string(arrangements).expect("arrangements serialize");
     Ok(Institution {
         interpretation: "shared-assent-v2",
         at: now,
         source_sha256: canon_core::id::digest_hex(log.render().as_bytes()),
-        arrangements_sha256: canon_core::id::digest_hex(
-            serde_json::to_string(arrangements)
-                .expect("arrangements serialize")
-                .as_bytes(),
-        ),
+        arrangements_sha256: canon_core::id::digest_hex(manifest.as_bytes()),
         effects,
         admissions: motions.into_iter().map(|m| m.decision).collect(),
         state,

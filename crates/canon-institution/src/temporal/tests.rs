@@ -511,3 +511,209 @@ fn all_ten_portable_histories_hold_under_temporal_admission_too() {
         .unwrap();
     }
 }
+
+// A community whose membership is decided outside the record (a carrier that
+// admits people to the group) states each later membership fact in its
+// arrangements, at the time it took effect. The reader applies it then, with
+// no assent asked of anyone, and judges everything else as before.
+fn majority_club(later: &[Act]) -> (Vec<Act>, Arrangements) {
+    let mut acts = vec![seat(A, 0, "human:founder"), seat(B, 0, "human:founder")];
+    acts.push(act(
+        ActKind::Ratification {
+            scope: Some(scope()),
+            rule: Ratify::Majority,
+            text: "Most of us agree".into(),
+            governs: Some(Governs::All),
+            personal: None,
+        },
+        1,
+        A,
+    ));
+    let mut effects: Vec<_> = acts
+        .iter()
+        .map(|a| Effect {
+            source: a.id.clone(),
+            effective_at: a.ts_unix,
+        })
+        .collect();
+    for a in later {
+        effects.push(Effect {
+            source: a.id.clone(),
+            effective_at: a.ts_unix,
+        });
+        acts.push(a.clone());
+    }
+    (
+        acts,
+        Arrangements {
+            boundary: 1,
+            effects,
+            pending: vec![],
+        },
+    )
+}
+fn proposal(at: i64, by: &str) -> [Act; 2] {
+    let p = act(
+        ActKind::Assert {
+            text: format!("A rule written at {at}"),
+            from: None,
+            source: None,
+        },
+        at,
+        by,
+    );
+    let s = act(
+        ActKind::Scoped {
+            commitment: p.id.clone(),
+            scope: scope(),
+        },
+        at,
+        by,
+    );
+    [p, s]
+}
+
+#[test]
+fn a_membership_fact_the_arrangements_state_for_later_takes_effect_then_without_assent() {
+    let joined = seat("human:cy", 20, "human:founder");
+    let (mut acts, roots) = majority_club(core::slice::from_ref(&joined));
+    let [before, b_scope] = proposal(10, A);
+    let [after, a_scope] = proposal(30, "human:cy");
+    acts.extend([before.clone(), b_scope, after.clone(), a_scope]);
+    // Before cy joins, two hold the club: A's own proposal needs B too.
+    acts.push(vote(&before.id, A, 11));
+    // cy's proposal, with one more yes, is most of three.
+    acts.push(vote(&after.id, A, 31));
+    let log = Log::from_acts(acts);
+    let early = interpret(&log, &roots, 19).unwrap();
+    assert!(!early
+        .projection()
+        .grants()
+        .iter()
+        .any(|g| g.actor == "human:cy"));
+    let late = interpret(&log, &roots, 40).unwrap();
+    let grant = late
+        .projection()
+        .grants()
+        .iter()
+        .find(|g| g.actor == "human:cy")
+        .unwrap();
+    assert!(!grant.held_at(19));
+    assert!(grant.held_at(20));
+    assert!(late.decisions().iter().all(|d| d.source != joined.id));
+    assert_eq!(receipt(&late, &after.id).effective_at, Some(31));
+    assert_eq!(
+        receipt(&late, &before.id).status(),
+        crate::AdmissionState::Proposed
+    );
+    // Read before it took effect, the later fact is not yet there.
+    assert!(interpret(&log, &roots, 25)
+        .unwrap()
+        .projection()
+        .get(&after.id)
+        .is_none());
+}
+
+#[test]
+fn a_member_who_left_by_a_stated_fact_no_longer_counts_toward_most_of_the_club() {
+    let left = act(
+        ActKind::Withdraw {
+            holder: B.into(),
+            scope: scope(),
+            rationale: String::new(),
+        },
+        20,
+        "human:founder",
+    );
+    let [p, s] = proposal(30, A);
+    // Ada proposing is Ada agreeing: alone, she is most of the club.
+    let (mut acts, roots) = majority_club(core::slice::from_ref(&left));
+    acts.extend([p.clone(), s.clone()]);
+    let result = interpret(&Log::from_acts(acts), &roots, 40).unwrap();
+    assert_eq!(receipt(&result, &p.id).effective_at, Some(30));
+    // With Ben still in, she is half of it.
+    let (mut acts, roots) = majority_club(&[]);
+    acts.extend([p.clone(), s]);
+    let result = interpret(&Log::from_acts(acts), &roots, 40).unwrap();
+    assert_eq!(
+        receipt(&result, &p.id).status(),
+        crate::AdmissionState::Proposed
+    );
+}
+
+#[test]
+fn a_stated_fact_cannot_take_effect_before_it_was_written() {
+    let joined = seat("human:cy", 20, "human:founder");
+    let (acts, mut roots) = majority_club(core::slice::from_ref(&joined));
+    roots.effects.last_mut().unwrap().effective_at = 10;
+    assert!(interpret(&Log::from_acts(acts), &roots, 40).is_err());
+}
+
+#[test]
+fn a_stated_fact_must_name_a_record() {
+    let (acts, mut roots) = majority_club(&[]);
+    roots.effects.push(Effect {
+        source: ActId::from_raw("can-000000000000"),
+        effective_at: 20,
+    });
+    assert!(interpret(&Log::from_acts(acts), &roots, 40).is_err());
+}
+
+// One request the profile cannot place is that request's refusal, said as
+// unsupported. It never stops the reading of everyone else's decisions.
+#[test]
+fn a_request_in_no_governed_jurisdiction_is_refused_as_unsupported_and_the_rest_is_read() {
+    let (mut acts, roots) = majority_club(&[]);
+    let stray = act(
+        ActKind::Assert {
+            text: "A rule in no room".into(),
+            from: None,
+            source: None,
+        },
+        5,
+        AGENT,
+    );
+    let [p, s] = proposal(6, A);
+    acts.extend([stray.clone(), p.clone(), s, vote(&p.id, B, 7)]);
+    let result = interpret(&Log::from_acts(acts), &roots, 10).unwrap();
+    let refused = receipt(&result, &stray.id);
+    assert_eq!(refused.status(), crate::AdmissionState::Refused);
+    assert!(refused.unsupported().is_some());
+    assert!(result.projection().get(&stray.id).is_none());
+    assert_eq!(receipt(&result, &p.id).effective_at, Some(7));
+    assert!(result.to_json()["pending"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|x| x["id"] == stray.id.as_str() && x["status"]["status"] == "refused"));
+}
+
+#[test]
+fn a_proposal_placed_in_two_rooms_at_once_is_refused_and_the_rest_is_read() {
+    let (mut acts, roots) = majority_club(&[]);
+    let [p, s] = proposal(5, AGENT);
+    let twice = act(
+        ActKind::Scoped {
+            commitment: p.id.clone(),
+            scope: Scope::new("elsewhere").unwrap(),
+        },
+        5,
+        AGENT,
+    );
+    let undo = act(
+        ActKind::Retract {
+            target: p.id.clone(),
+            rationale: "withdrawn".into(),
+        },
+        6,
+        A,
+    );
+    let [q, qs] = proposal(7, A);
+    acts.extend([p, s, twice, undo.clone(), q.clone(), qs, vote(&q.id, B, 8)]);
+    let result = interpret(&Log::from_acts(acts), &roots, 10).unwrap();
+    assert_eq!(
+        receipt(&result, &undo.id).unsupported(),
+        Some("a proposal has conflicting initial jurisdictions")
+    );
+    assert_eq!(receipt(&result, &q.id).effective_at, Some(8));
+}

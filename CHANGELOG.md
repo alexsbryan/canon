@@ -7,6 +7,25 @@ renames that heading to the version, and its section becomes the release notes
 
 ## Unreleased
 
+### Before you upgrade
+
+- The optional institution reader (`canon-institution`, `interpret` and
+  `--arrangements`) no longer stops at a request it cannot place. A proposal
+  in no room anyone holds, one placed in two rooms as it was written, or one
+  changing something the profile cannot classify is now that request's
+  refusal: its admission reads `refused` with an `unsupported` reason, a
+  proposal among them is listed in `pending` as refused, and every other
+  decision in the record is read as before. Before, the whole reading ended
+  with exit 2. One person able to append a line could stop a group's reading
+  that way; now they can only have their own request refused. A record that
+  used to exit 2 for this reason now reads; nothing that read before reads
+  differently.
+- A starting agreement may state an effect for after its boundary: a fact the
+  group decides outside the record, such as who joined or left. The reader
+  applies it at its `effective_at`, asking nobody's assent, and the
+  `effective_at` cannot precede the act it names. A manifest that names no
+  later effect reads as before.
+
 ## 0.8.0 — 2026-12-14
 
 ### Before you upgrade
