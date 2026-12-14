@@ -26,6 +26,14 @@ renames that heading to the version, and its section becomes the release notes
   `effective_at` cannot precede the act it names. A manifest that names no
   later effect reads as before.
 
+### Added
+
+- `Institution::next` (a public field of the result `interpret` returns): the
+  earliest moment after the reading's time that a consent wait of a pending
+  proposal ends, when the same record can read differently with nothing new
+  written. A cache of a reading knows when to read again. The JSON view is
+  unchanged.
+
 ## 0.8.0 — 2026-12-14
 
 ### Before you upgrade

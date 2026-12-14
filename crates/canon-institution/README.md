@@ -45,7 +45,11 @@ changes at assent time. Later admitted membership changes enter eligibility at
 their actual times; proposed grants cannot supply votes for themselves.
 
 Amendments take the old rule's assent and do not lower existing pending bars.
-Consent can complete without another append. A settled decision is not undone
+Consent can complete without another append, so a reading says when: an
+`Institution`'s `next` is the earliest moment after its time that a consent
+wait of a still-pending proposal ends (each wait of a `twice` rule, the second
+counted from every moment its gap can end), when the same record read again
+can differ. It is not in the JSON view. A settled decision is not undone
 by a late objection, and restoring authority cannot backdate a previously
 unpassable decision. An adopted agent proposal does not remain the agent's to
 repeal. Own pending cancellation and own resignation are explicit profile choices.

@@ -6,7 +6,7 @@ use alloc::{
     vec::Vec,
 };
 use canon_core::{
-    Act, ActId, ActKind, Effect, Log, Projection, Proposal, Ratify, Scope, Status, Verdict,
+    Act, ActId, ActKind, Between, Effect, Log, Projection, Proposal, Ratify, Scope, Status, Verdict,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -63,6 +63,10 @@ pub struct Institution {
     admissions: Vec<Decision>,
     state: Projection,
     pending: Vec<Value>,
+    /// The earliest moment after `at` a consent wait ends for a proposal still pending: with no new record, the
+    /// reading can change then.
+    #[serde(skip)]
+    pub next: Option<i64>,
 }
 impl Institution {
     pub fn projection(&self) -> &Projection {
@@ -244,6 +248,25 @@ fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<M
             (scope, rule)
         })
         .collect())))
+}
+
+/// When a consent wait under `rule` ends for a proposal made at `from`; for `twice`, each wait, the second counted
+/// from every moment its gap can end (a turnover's is some effect's moment).
+fn waits(rule: &Ratify, from: i64, effects: &[Effect]) -> Vec<i64> {
+    let day = |d: u32| i64::from(d) * 86_400;
+    match rule {
+        Ratify::Consent { days } => vec![from + day(*days)],
+        Ratify::Twice { each, between } => {
+            let first = waits(each, from, effects);
+            let gaps = match between {
+                Between::Days { days } => first.iter().map(|t| t + day(*days)).collect(),
+                Between::Turnover => effects.iter().map(|e| e.effective_at).collect::<Vec<_>>(),
+            };
+            let second = gaps.into_iter().flat_map(|b| waits(each, b, effects));
+            second.chain(first).collect()
+        }
+        _ => Vec::new(),
+    }
 }
 
 fn context(log: &Log, m: &Motion<'_>, effects: &[Effect], at: i64) -> Result<Projection, String> {
@@ -430,6 +453,11 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         };
         pending.push(json!({"id":m.act.id, "text":text, "actor":m.act.actor, "status":status, "scope":state.scope_of(&m.act.id), "asserted_at":m.act.ts_unix}));
     }
+    let waiting = (motions.iter()).filter(|m| m.decision.status == State::Proposed);
+    let asked = waiting.flat_map(|m| m.rules.iter().map(|(_, r)| (r, m.act.ts_unix)));
+    let next = (asked.flat_map(|(r, at)| waits(r, at, &effects)))
+        .filter(|t| *t > now)
+        .min();
     let manifest = serde_json::to_string(arrangements).expect("arrangements serialize");
     Ok(Institution {
         interpretation: "shared-assent-v2",
@@ -440,6 +468,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         admissions: motions.into_iter().map(|m| m.decision).collect(),
         state,
         pending,
+        next,
     })
 }
 

@@ -246,6 +246,31 @@ fn consent_can_complete_without_another_record_and_late_objections_do_not_unmake
 }
 
 #[test]
+fn a_reading_names_when_a_wait_alone_can_change_it() {
+    const DAY: i64 = 86_400;
+    let (once, _) = basis(false, Ratify::Consent { days: 1 });
+    let due = |at| run(&once, vec![], at).next;
+    assert_eq!((due(3), due(DAY + 1)), (Some(DAY + 2), Some(DAY + 2)));
+    assert_eq!(due(DAY + 2), None, "decided: nothing waits");
+    let twice = Ratify::Twice {
+        each: alloc::boxed::Box::new(Ratify::Consent { days: 1 }),
+        between: canon_core::Between::Days { days: 1 },
+    };
+    let (twice, _) = basis(false, twice);
+    let due = |at| run(&twice, vec![], at).next;
+    assert_eq!(due(3), Some(DAY + 2));
+    assert_eq!(
+        due(DAY + 2),
+        Some(3 * DAY + 2),
+        "the second wait, after the gap"
+    );
+    assert_eq!(due(3 * DAY + 2), None);
+    // Nothing a wait decides under a vote: only a new record changes it.
+    let (vote, _) = basis(false, joint());
+    assert_eq!(run(&vote, vec![], 3).next, None);
+}
+
+#[test]
 fn an_unadmitted_grant_cannot_supply_its_own_voter() {
     let (basis, _) = basis(
         true,
