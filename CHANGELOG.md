@@ -57,6 +57,19 @@ renames that heading to the version, and its section becomes the release notes
   proposal ends, when the same record can read differently with nothing new
   written. A cache of a reading knows when to read again. The JSON view is
   unchanged.
+- `canon_institution::adopted(acts, stated, scope, at)`: the institution a
+  group adopted for a room, read at a moment. A group whose carrier keeps who
+  belongs (`stated`, each fact applied at its time) adopts the reader for
+  `scope` when its older reading (canon's fold) first ratifies a procedure for
+  `scope`; that ratification and the stated facts are the starting agreement,
+  and the result is `Adopted::Read(arrangements, institution)`. Before then it
+  is `Adopted::Not { next }`, `next` the earliest later moment the same record
+  can say otherwise (an act dated ahead, or the end of a consent wait on the
+  adoption), so a cache of "not adopted" knows when to look again. The fold
+  is never shown a reversal or supersession of a procedure for `scope`: one
+  member cannot take the group back out of the reader by the older reading;
+  any later change to the room is the institution reader's to decide. This is
+  what a library like eudoxia had stitched together itself.
 
 ### Changed
 

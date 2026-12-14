@@ -889,6 +889,120 @@ fn a_late_placement_is_decided_by_the_procedure_the_room_has_when_placed() {
     assert_eq!(receipt(&read, &p.id).effective_at(), Some(12 + DAY));
 }
 
+// A house whose carrier keeps who belongs: the house seats itself, then Ada, Ben and Cy, as stated facts. Ada answers
+// how the house decides, in the older reading, with `way`. Then `acts` are written.
+const HOUSE: &str = "house:g";
+const C: &str = "human:cy";
+fn house(way: Ratify) -> (Vec<Act>, Vec<Act>) {
+    let mut stated = vec![seat(HOUSE, 0, HOUSE)];
+    stated.extend([A, B, C].map(|who| seat(who, 1, HOUSE)));
+    let rule = ActKind::Ratification {
+        scope: None,
+        rule: way,
+        text: "How the house decides".into(),
+        governs: None,
+        personal: None,
+    };
+    (stated, vec![act(rule, 2, A)])
+}
+fn room(by: &str, at: i64) -> Act {
+    let kind = ActKind::Ratification {
+        scope: Some(scope()),
+        rule: Ratify::Majority,
+        text: "How the club's rules are decided".into(),
+        governs: Some(Governs::All),
+        personal: None,
+    };
+    act(kind, at, by)
+}
+fn read(stated: &[Act], acts: &[Act], at: i64) -> Adopted {
+    adopted(acts, stated, &scope(), at).unwrap()
+}
+fn boundary(read: Adopted) -> Option<i64> {
+    match read {
+        Adopted::Read(arrangements, _) => Some(arrangements.boundary),
+        Adopted::Not { .. } => None,
+    }
+}
+
+#[test]
+fn a_house_that_never_adopted_the_reader_for_a_room_reads_as_not_adopted() {
+    let (stated, mut acts) = house(Ratify::Majority);
+    let [p, s] = proposal(10, A);
+    acts.extend([vote(&p.id, B, 11), vote(&p.id, C, 12), p, s]);
+    assert!(matches!(
+        read(&stated, &acts, 20),
+        Adopted::Not { next: None }
+    ));
+}
+
+#[test]
+fn a_house_adopts_the_reader_for_a_room_by_its_own_rule_and_from_that_moment() {
+    let (stated, mut acts) = house(Ratify::Majority);
+    let r = room(A, 10);
+    acts.extend([vote(&r.id, B, 11), r]);
+    // Before most of the house agreed, nothing is adopted; the next yes is when to read again.
+    assert!(matches!(
+        read(&stated, &acts, 10),
+        Adopted::Not { next: Some(11) }
+    ));
+    assert_eq!(boundary(read(&stated, &acts, 11)), Some(11));
+    // Adopted, the reader decides the room: Ada's rule there passes with Ben's yes.
+    let [p, s] = proposal(20, A);
+    acts.extend([vote(&p.id, B, 21), p.clone(), s]);
+    let Adopted::Read(_, reading) = read(&stated, &acts, 30) else {
+        panic!("adopted")
+    };
+    assert_eq!(receipt(&reading, &p.id).effective_at(), Some(21));
+}
+
+#[test]
+fn a_consent_adoption_names_the_moment_its_wait_ends() {
+    let (stated, mut acts) = house(Ratify::Consent { days: 1 });
+    acts.push(room(A, 10));
+    assert!(matches!(read(&stated, &acts, 10), Adopted::Not { next: Some(t) } if t == 10 + DAY));
+    assert_eq!(boundary(read(&stated, &acts, 10 + DAY)), Some(10 + DAY));
+}
+
+#[test]
+fn an_agent_or_an_outsider_cannot_adopt_the_reader_for_the_house() {
+    for by in [AGENT, "human:zed"] {
+        let (stated, mut acts) = house(Ratify::Majority);
+        let r = room(by, 10);
+        acts.extend([A, B, C].map(|who| vote(&r.id, who, 11)));
+        acts.push(r);
+        assert!(
+            matches!(read(&stated, &acts, 20), Adopted::Not { .. }),
+            "{by}"
+        );
+    }
+}
+
+#[test]
+fn one_member_cannot_undo_the_houses_adoption_by_the_older_reading() {
+    let (stated, mut acts) = house(Ratify::Majority);
+    let r = room(A, 10);
+    acts.extend([vote(&r.id, B, 11), r.clone()]);
+    let undo = ActKind::Revert {
+        targets: vec![r.id.clone()],
+        rationale: "out".into(),
+    };
+    let instead = ActKind::Supersede {
+        old: vec![r.id.clone()],
+        text: "Each decides alone".into(),
+        rationale: "out".into(),
+    };
+    acts.extend([act(undo, 12, C), act(instead, 13, C)]);
+    assert_eq!(boundary(read(&stated, &acts, 20)), Some(11));
+    // The older reading alone would have let it go.
+    let fold = Log::from_acts([stated, acts].concat()).derive_at(20);
+    assert!(fold
+        .ratifications()
+        .iter()
+        .filter(|x| x.act == r.id)
+        .all(|x| !matches!(x.verdict, Verdict::Ratified { .. })));
+}
+
 // Timing, not a check: `cargo test --release -p canon-institution --lib -- --ignored --nocapture timing`
 // (`TIMING_N=200` for one size). A club of three reads `n` proposals once, at the end: each passes with two yeses,
 // or every fourth waits on nobody's yes. The fastest of three readings is printed.

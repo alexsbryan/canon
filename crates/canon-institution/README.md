@@ -33,6 +33,16 @@ or left, applied at its time without anyone's assent. Retain it with the record.
 manifest and record are fingerprinted in the result. Unknown manifest/effect
 fields are refused rather than silently ignored.
 
+A group whose carrier keeps who belongs can let canon find its starting
+agreement: `adopted(acts, stated, scope, at)` reads the group's record with
+canon's older fold, takes the first ratification of a procedure for `scope`
+as the moment the group adopted this reader for that room, and reads from
+there, each `stated` fact (who joined, who left) taking effect at its time.
+The fold never sees a reversal or supersession of a procedure for `scope`,
+so nobody undoes the adoption alone by the older reading's rules; changing
+the room's procedure afterwards is a request this reader judges. Not yet
+adopted, it says when the same record can next say otherwise.
+
 Exit 0 returns the interpreted view; pending/refused requests are not errors or
 blanket permission. Exit 2 is could-not-judge. Neither input is rewritten.
 

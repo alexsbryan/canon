@@ -6,8 +6,8 @@ use alloc::{
     vec::Vec,
 };
 use canon_core::{
-    Act, ActId, ActKind as K, Between, Commitment, Effect, Log, Projection, Ratify, Scope, Status,
-    Verdict,
+    Act, ActId, ActKind as K, AdoptedRatify, Between, Commitment, Effect, Log, Projection, Ratify,
+    Scope, Status, Verdict,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -467,6 +467,60 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         pending,
         next,
     })
+}
+
+/// A group's adoption of this reader for a room, read at a moment.
+#[derive(Debug)]
+pub enum Adopted {
+    /// Not adopted by then; `next` is the earliest later moment the same record can say otherwise.
+    Not { next: Option<i64> },
+    /// Adopted: the starting agreement, and the reading from it.
+    Read(Arrangements, alloc::boxed::Box<Institution>),
+}
+
+/// The institution a group adopted for `scope`, read at `at`. `stated` are the facts its carrier keeps outside the
+/// record (who joined and who left), each applied at its time with nobody's assent asked; `acts` are what people
+/// wrote. The group adopts this reader for `scope` when its older reading (canon's fold) first ratifies a procedure
+/// for `scope`: that ratification and the facts stated by then are the starting agreement, and this reader decides
+/// everything after, a change to the room's procedure included. So the fold is never shown a reversal or
+/// supersession of a procedure for `scope`: under the older reading one member could undo the adoption alone, and
+/// the group would have left the reader it agreed to by nobody's agreement. An act whose signature canon does not
+/// count is left out of both readings.
+pub fn adopted(acts: &[Act], stated: &[Act], scope: &Scope, at: i64) -> Reading<Adopted> {
+    let all: Vec<_> = stated.iter().chain(acts).cloned().collect();
+    let unverified = canon_core::sign::verify(&all).unverified;
+    let room = |a: &&Act| matches!(&a.kind, K::Ratification { scope: Some(s), .. } if s == scope);
+    let rooms: BTreeSet<_> = all.iter().filter(room).map(|a| &a.id).collect();
+    let undone = |a: &Act| match &a.kind {
+        K::Revert { targets: t, .. } | K::Supersede { old: t, .. } => {
+            t.iter().any(|t| rooms.contains(t))
+        }
+        _ => false,
+    };
+    let counted = |a: &&Act| !unverified.iter().any(|(id, _)| *id == a.id);
+    let folded = |a: &&Act| counted(a) && !undone(a);
+    let fold = Log::from_acts(all.iter().filter(folded).cloned().collect()).derive_at(at);
+    let rooms = (fold.ratifications().iter()).filter(|r| r.scope.as_ref() == Some(scope));
+    let since = |r: &AdoptedRatify| match r.verdict {
+        Verdict::Ratified { since, .. } => (since <= at).then(|| (since, r.act.clone())),
+        _ => None,
+    };
+    let mut effects: Vec<_> = stated.iter().map(|a| effect(&a.id, a.ts_unix)).collect();
+    let Some((boundary, start)) = rooms.clone().filter_map(since).min() else {
+        let waits = rooms.flat_map(|r| waits(&r.under, r.at, &effects));
+        let next = (all.iter().map(|a| a.ts_unix).chain(waits)).filter(|t| *t > at);
+        return Ok(Adopted::Not { next: next.min() });
+    };
+    effects.push(effect(&start, boundary));
+    let pending = Vec::new();
+    let arrangements = Arrangements {
+        boundary,
+        effects,
+        pending,
+    };
+    let log = Log::from_acts(all.iter().filter(counted).cloned().collect());
+    let read = interpret(&log, &arrangements, at)?;
+    Ok(Adopted::Read(arrangements, read.into()))
 }
 
 #[cfg(test)]

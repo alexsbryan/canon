@@ -14,7 +14,7 @@ mod decision;
 pub use admission::project;
 pub use decision::AdmissionState;
 mod temporal;
-pub use temporal::{interpret, Arrangements, Decision, Institution};
+pub use temporal::{adopted, interpret, Adopted, Arrangements, Decision, Institution};
 
 /// Compatibility adapter: `None` preserves the last-verified-act clock used by
 /// existing record readers; `Some` uses the caller's explicit current clock.
