@@ -25,6 +25,17 @@ renames that heading to the version, and its section becomes the release notes
   applies it at its `effective_at`, asking nobody's assent, and the
   `effective_at` cannot precede the act it names. A manifest that names no
   later effect reads as before.
+- The institution reader takes a proposal's placement in a room (`scoped`)
+  from its author written after the proposal, not only in the same second,
+  as long as nobody has yet spoken to the proposal (a position on it, or a
+  supersession, retraction or reversal naming it, dated no later than the
+  placement). The proposal is read from its placement on. A carrier that
+  dates each entry after the newest it holds always writes the placement a
+  second or more later, since the placement names the proposal's id, and
+  each such proposal was refused as placed in no room. A record with such a
+  placement now reads that proposal as placed in its room; a placement after
+  someone spoke to the proposal, or by anyone but its author, is a request of
+  its own, as before.
 
 ### Added
 

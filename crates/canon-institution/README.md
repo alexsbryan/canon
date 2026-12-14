@@ -40,7 +40,9 @@ blanket permission. Exit 2 is could-not-judge. Neither input is rewritten.
 
 V2 compares mechanical before/after facts to identify affected jurisdictions.
 Every required scope's procedure must carry the change. It captures the
-procedure and filing jurisdictions when a motion is submitted, then admits
+procedure and filing jurisdictions when a motion is submitted (its author's
+placement, written with it or later before anyone spoke to it; the motion is
+read from that placement), then admits
 changes at assent time. Later admitted membership changes enter eligibility at
 their actual times; proposed grants cannot supply votes for themselves.
 

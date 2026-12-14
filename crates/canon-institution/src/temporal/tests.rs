@@ -714,6 +714,39 @@ fn a_request_in_no_governed_jurisdiction_is_refused_as_unsupported_and_the_rest_
 }
 
 #[test]
+fn its_author_may_place_a_proposal_after_writing_it_until_anyone_speaks_to_it() {
+    // A carrier that dates each entry after the newest it holds writes the placement a second or more after the
+    // proposal, since the placement names the proposal's id.
+    let read = |placed_by: &str, placed: i64, spoken: Option<i64>| {
+        let (mut acts, roots) = majority_club(&[]);
+        let [p, mut s] = proposal(5, A);
+        s = act(s.kind, placed, placed_by);
+        let late = 5 + 2 * HOUR;
+        acts.extend([p.clone(), s, vote(&p.id, B, spoken.unwrap_or(late))]);
+        let result = interpret(&Log::from_acts(acts), &roots, late + 1).unwrap();
+        receipt(&result, &p.id).effective_at()
+    };
+    const HOUR: i64 = 3_600;
+    for placed in [5, 6, 5 + HOUR] {
+        assert_eq!(
+            read(A, placed, None),
+            Some(5 + 2 * HOUR),
+            "placed at {placed}"
+        );
+    }
+    // Once someone has spoken to it, a placement is a request of its own, as before; and only its author places it.
+    assert_eq!(read(A, 7, Some(6)), None);
+    assert_eq!(read(A, 7, Some(7)), None);
+    assert_eq!(read(B, 6, None), None);
+    // Read before its placement was written, the proposal is not yet before anyone.
+    let (mut acts, roots) = majority_club(&[]);
+    let [p, s] = proposal(5, A);
+    acts.extend([p.clone(), act(s.kind, 5 + HOUR, A)]);
+    let early = interpret(&Log::from_acts(acts), &roots, 10).unwrap();
+    assert!(early.decisions().iter().all(|d| d.source() != &p.id));
+}
+
+#[test]
 fn a_proposal_placed_in_two_rooms_at_once_is_refused_and_the_rest_is_read() {
     let (mut acts, roots) = majority_club(&[]);
     let [p, s] = proposal(5, AGENT);

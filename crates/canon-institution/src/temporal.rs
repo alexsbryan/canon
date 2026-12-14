@@ -113,25 +113,32 @@ fn targets(a: &Act) -> &[ActId] {
         _ => &[],
     }
 }
-/// The one jurisdiction a proposal was placed in as it was written, if any;
-/// `None` when it was placed in two.
+/// The proposal `s` places, when it is its author's own placement: written with it, or later before anyone spoke
+/// to it (a carrier dates each entry after the newest it holds, and a placement names the proposal's id).
+fn placing<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
+    let ActKind::Scoped { commitment: id, .. } = &s.kind else {
+        return None;
+    };
+    let spoke = |c: &Act| match &c.kind {
+        ActKind::Position { about, .. } => about == id.as_str(),
+        ActKind::Supersede { old, .. } => old.contains(id),
+        _ => targets(c).contains(id),
+    };
+    let quiet = !(log.acts().iter()).any(|c| c.ts_unix <= s.ts_unix && spoke(c));
+    let mine = |b: &&Act| b.id == *id && is_birth(b) && b.actor == s.actor;
+    let then = |b: &&Act| b.ts_unix == s.ts_unix || (quiet && b.ts_unix < s.ts_unix);
+    (log.acts().iter()).find(mine).filter(then)
+}
+/// The one jurisdiction a proposal was placed in by its author's placement, if any; `None` when it was placed in two.
 fn birth_scope(log: &Log, a: &Act) -> Option<Option<Scope>> {
-    let found: BTreeSet<_> = log
-        .acts()
-        .iter()
+    let found: BTreeSet<_> = (log.acts().iter())
+        .filter(|s| placing(log, s).is_some_and(|b| b.id == a.id))
         .filter_map(|s| match &s.kind {
-            ActKind::Scoped { commitment, scope }
-                if commitment == &a.id && s.actor == a.actor && s.ts_unix == a.ts_unix =>
-            {
-                Some(scope.clone())
-            }
+            ActKind::Scoped { scope, .. } => Some(scope.clone()),
             _ => None,
         })
         .collect();
     (found.len() <= 1).then(|| found.into_iter().next())
-}
-fn initial_place(log: &Log, a: &Act) -> bool {
-    matches!(&a.kind, ActKind::Scoped { commitment, .. } if log.acts().iter().any(|b| b.id == *commitment && is_birth(b) && b.actor == a.actor && b.ts_unix == a.ts_unix))
 }
 fn view(log: &Log, effects: &[Effect], at: i64) -> Result<Projection, String> {
     Projection::from_effects(log, effects, at).map_err(|e| e.to_string())
@@ -366,13 +373,22 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     }
     // Unselected births already pending at activation remain proposals under
     // the declared arrangements, rather than silently becoming active.
+    // A proposal is read once its author placed it, with that placement.
+    let placings: Vec<_> = (log.acts().iter())
+        .filter_map(|s| Some((placing(log, s)?, s.ts_unix)))
+        .collect();
+    let placed = |a: &Act| {
+        (placings.iter())
+            .filter(|(b, _)| b.id == a.id)
+            .fold(a.ts_unix, |t, (_, at)| t.max(*at))
+    };
     let mut remaining: Vec<_> = (log.acts().iter())
         .filter_map(|a| match later.get(&a.id).copied() {
             Some(at) => (at <= now).then_some((at, a, true)),
             None => (!roots.contains(&&a.id)
-                && a.ts_unix <= now
+                && placed(a) <= now
                 && (a.ts_unix > arrangements.boundary || arrangements.pending.contains(&a.id)))
-            .then_some((a.ts_unix.max(arrangements.boundary), a, false)),
+            .then_some((placed(a).max(arrangements.boundary), a, false)),
         })
         .collect();
     remaining.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.id.cmp(&b.1.id)));
@@ -383,7 +399,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         let end =
             (remaining[i..].iter().position(|a| a.0 != at)).map_or(remaining.len(), |n| i + n);
         let (applied, asked): (Vec<_>, Vec<_>) = (remaining[i..end].iter())
-            .partition(|&&(_, a, stated)| stated || is_evidence(a) || initial_place(log, a));
+            .partition(|&&(_, a, stated)| stated || is_evidence(a) || placing(log, a).is_some());
         let effect = |&&(_, a, _): &&(i64, &Act, bool)| Effect {
             source: a.id.clone(),
             effective_at: at,
