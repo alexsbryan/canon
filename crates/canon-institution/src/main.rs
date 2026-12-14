@@ -24,10 +24,8 @@ fn run() -> Result<(), String> {
         )?
         .to_json()
     };
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&projected).map_err(|e| e.to_string())?
-    );
+    let out = serde_json::to_string_pretty(&projected).map_err(|e| e.to_string())?;
+    println!("{out}");
     Ok(())
 }
 

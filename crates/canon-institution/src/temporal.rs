@@ -96,6 +96,7 @@ struct Motion<'a> {
     seen: Option<(usize, Projection)>,
 }
 type Ids<'a> = BTreeMap<&'a ActId, &'a Act>;
+type Reading<T> = Result<T, String>;
 fn effect(source: &ActId, effective_at: i64) -> Effect {
     let source = source.clone();
     Effect {
@@ -125,10 +126,8 @@ fn targets(a: &Act) -> &[ActId] {
 fn placing<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
     let b = placed_by(log, s)?;
     let again = |o: &&Act| matches!(&o.kind, K::Scoped { commitment, .. } if *commitment == b.id);
-    let earlier = (log.acts().iter())
-        .filter(again)
-        .any(|o| o.ts_unix < s.ts_unix && placed_by(log, o).is_some());
-    (!earlier).then_some(b)
+    let earlier = |o: &&Act| again(o) && o.ts_unix < s.ts_unix && placed_by(log, o).is_some();
+    (!log.acts().iter().any(|o| earlier(&o))).then_some(b)
 }
 fn placed_by<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
     let K::Scoped { commitment: id, .. } = &s.kind else {
@@ -205,6 +204,7 @@ fn motion<'a>(
             unsupported: rules.err().map(Into::into),
         },
     };
+    let refused = |why| Ok(placed(Err(why)));
     let before = view(log, effects, at)?;
     let mut preview = effects.to_vec();
     preview.push(effect(&a.id, at));
@@ -214,48 +214,33 @@ fn motion<'a>(
     let known = "commitments grants scopes ratifications policies";
     let unknown = |k: &String| !known.split(' ').any(|n| n == k) && old[k] != new[k];
     if (old.as_object().expect("projection object").keys()).any(unknown) {
-        return Ok(placed(Err(
-            "effect changes an institutional object this profile cannot yet classify",
-        )));
+        return refused("effect changes an institutional object this profile cannot yet classify");
     }
     let personal_exit = matches!(&a.kind, K::Withdraw { holder, .. } if holder == &a.actor);
     let cancelled = cancellation(log, a, effects);
     let personal_cancel = !cancelled.is_empty()
         && cancelled.len() == targets(a).len()
         && cancelled.iter().all(|b| b.actor == a.actor);
-    let mut scopes = if personal_exit || personal_cancel {
-        BTreeSet::new()
-    } else {
-        jurisdictions(&before, &after)
-    };
-    if !(personal_exit || personal_cancel) {
+    let personal = personal_exit || personal_cancel;
+    let mut scopes = BTreeSet::new();
+    if !personal {
+        scopes = jurisdictions(&before, &after);
         for b in cancelled {
             let Some(born) = birth_scope(log, b) else {
-                return Ok(placed(Err(
-                    "a proposal has conflicting initial jurisdictions",
-                )));
+                return refused("a proposal has conflicting initial jurisdictions");
             };
             scopes.insert(before.scope_of(&b.id).cloned().or(born));
         }
     }
-    if scopes
-        .iter()
-        .any(|s| s.is_none() || before.holders_at(s.as_ref(), at).is_empty())
-    {
-        return Ok(placed(Err(
-            "jurisdiction has no established electorate; supply initial arrangements",
-        )));
+    let unheld = |s: &Option<Scope>| s.is_none() || before.holders_at(s.as_ref(), at).is_empty();
+    if scopes.iter().any(unheld) {
+        return refused("jurisdiction has no established electorate; supply initial arrangements");
     }
-    let mut placed = placed(Ok(scopes
-        .into_iter()
-        .map(|scope| {
-            let rule = before
-                .procedure_at(scope.as_ref(), filed)
-                .cloned()
-                .unwrap_or(Ratify::Standing);
-            (scope, rule)
-        })
-        .collect()));
+    let rule = |s: Option<Scope>| {
+        let rule = before.procedure_at(s.as_ref(), filed).cloned();
+        (s, rule.unwrap_or(Ratify::Standing))
+    };
+    let mut placed = placed(Ok(scopes.into_iter().map(rule).collect()));
     // Its evidence until anything more is admitted is what it was placed against.
     placed.seen = Some((effects.len(), before));
     Ok(placed)
@@ -280,13 +265,7 @@ fn waits(rule: &Ratify, from: i64, effects: &[Effect]) -> Vec<i64> {
     }
 }
 
-fn context(
-    log: &Log,
-    ids: &Ids,
-    m: &Motion<'_>,
-    effects: &[Effect],
-    at: i64,
-) -> Result<Projection, String> {
+fn context(log: &Log, ids: &Ids, m: &Motion, effects: &[Effect], at: i64) -> Reading<Projection> {
     // Procedures are pinned at submission. Membership changes count only
     // after their admitted effective times; an unadmitted grant never votes.
     let pinned = |a: &Act| {
@@ -337,9 +316,8 @@ fn settle(
             let (read, evidence) = m.seen.as_mut().expect("evidence just read");
             *read = effects.len();
             // A cancellation counts once live; what is live was selected, so is among `effects`.
-            let cancelled = ids
-                .values()
-                .any(|a| targets(a).contains(&m.act.id) && evidence.is_live(&a.id));
+            let cancels = |a: &&Act| targets(a).contains(&m.act.id) && evidence.is_live(&a.id);
+            let cancelled = ids.values().any(cancels);
             if cancelled {
                 m.ready_after = at;
                 continue;
@@ -402,10 +380,8 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     // A proposal is read once its author placed it, with that placement.
     let mut placings = BTreeMap::new();
     for (b, at) in (log.acts().iter()).filter_map(|s| Some((placing(log, s)?, s.ts_unix))) {
-        placings
-            .entry(&b.id)
-            .and_modify(|t: &mut i64| *t = at.max(*t))
-            .or_insert(at);
+        let t = placings.entry(&b.id).or_insert(at);
+        *t = at.max(*t);
     }
     let placed = |a: &Act| placings.get(&a.id).map_or(a.ts_unix, |t| a.ts_unix.max(*t));
     let mut remaining: Vec<_> = (log.acts().iter())
@@ -444,10 +420,9 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         if !is_birth(m.act) || effects.iter().any(|e| e.source == m.act.id) {
             continue;
         }
-        let cancel = effects
-            .iter()
-            .map(|e| (ids[&e.source], e))
-            .find(|(a, _)| targets(a).contains(&m.act.id) && state.is_live(&a.id));
+        let cancels =
+            |(a, _): &(&Act, &Effect)| targets(a).contains(&m.act.id) && state.is_live(&a.id);
+        let cancel = effects.iter().map(|e| (ids[&e.source], e)).find(cancels);
         if cancel.is_some_and(|(a, _)| matches!(a.kind, K::Revert { .. })) {
             continue;
         }

@@ -6,7 +6,7 @@ use alloc::{
 };
 
 use crate::AdmissionState as State;
-use canon_core::{Act, ActId, ActKind as K, Canon, Log, Scope, Status, Verdict};
+use canon_core::{Act, ActId, ActKind as K, Canon, Grant, Log, Scope, Status, Verdict};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -40,6 +40,7 @@ fn effects(
     walking: &mut BTreeSet<ActId>,
     inverse: bool,
 ) -> Result<BTreeSet<Scope>, String> {
+    let known = |id, what| (original.get(id)).ok_or_else(|| format!("unknown {what} target {id}"));
     let mut scopes = BTreeSet::new();
     match &target.kind {
         K::Assert { .. } | K::Supersede { .. } => {
@@ -52,9 +53,7 @@ fn effects(
         }
         K::Retract { target: id, .. } => {
             if act.id == target.id && !inverse {
-                let source = original
-                    .get(id)
-                    .ok_or_else(|| format!("unknown removal target {id}"))?;
+                let source = known(id, "removal")?;
                 return effects(act, source, basis, original, walking, false);
             }
             scopes.insert(scope_of(basis, id)?);
@@ -64,9 +63,7 @@ fn effects(
                 return Err("cyclic reversal targets".into());
             }
             for id in targets {
-                let t = original
-                    .get(id)
-                    .ok_or_else(|| format!("unknown reversal target {id}"))?;
+                let t = known(id, "reversal")?;
                 scopes.extend(effects(act, t, basis, original, walking, !inverse)?);
             }
             walking.remove(&target.id);
@@ -75,15 +72,8 @@ fn effects(
             let withdrawal = matches!(target.kind, K::Withdraw { .. });
             if !((withdrawal != inverse) && holder == &act.actor) {
                 scopes.insert(scope.clone());
-                if withdrawal {
-                    scopes.extend(
-                        basis
-                            .grants()
-                            .iter()
-                            .filter(|g| g.actor == *holder && scope.covers(&g.scope))
-                            .map(|g| g.scope.clone()),
-                    );
-                }
+                let held = |g: &&Grant| withdrawal && g.actor == *holder && scope.covers(&g.scope);
+                scopes.extend(basis.grants().iter().filter(held).map(|g| g.scope.clone()));
             }
         }
         K::Scoped { commitment, scope } => {
@@ -145,23 +135,16 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
             "{unverified} act(s) failed the record's signature checks"
         ));
     }
-    let requests: Vec<_> = source
-        .acts()
-        .iter()
-        .filter(|a| !original.contains_key(&a.id) && a.ts_unix <= at)
-        .collect();
+    let new = |a: &&Act| !original.contains_key(&a.id) && a.ts_unix <= at;
+    let requests: Vec<_> = source.acts().iter().filter(new).collect();
     let latest_basis = (basis.acts().iter().map(|a| a.ts_unix)).max();
     if requests.iter().any(|a| Some(a.ts_unix) < latest_basis) {
         return Err("a new request predates the activation basis".into());
     }
     let established = basis.derive_at(at);
     let mut voting = basis.acts().to_vec();
-    voting.extend(
-        requests
-            .iter()
-            .filter(|a| matches!(a.kind, K::Position { .. }))
-            .map(|a| (*a).clone()),
-    );
+    let said = |a: &&&Act| matches!(a.kind, K::Position { .. });
+    voting.extend(requests.iter().filter(said).map(|a| (*a).clone()));
     let evidence = Log::from_acts(voting).derive_at(at);
     if evidence.ratifications() != established.ratifications()
         || evidence.grants() != established.grants()
@@ -196,9 +179,10 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
     if !projected.unverified().is_empty() {
         return Err("filtering changed signature/reference verification; this needs a lower projection seam".into());
     }
+    let admitted_ = |a: &&Admission| a.status == State::Admitted;
     let accepted: BTreeSet<_> = admissions
         .iter()
-        .filter(|a| a.status == State::Admitted)
+        .filter(admitted_)
         .map(|a| &a.act)
         .collect();
     let ungoverned = projected.ungoverned();
