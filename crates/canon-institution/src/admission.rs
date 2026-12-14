@@ -157,13 +157,8 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
         .iter()
         .filter(|a| !original.contains_key(&a.id) && a.ts_unix <= at)
         .collect();
-    let latest_basis = basis
-        .acts()
-        .iter()
-        .map(|a| a.ts_unix)
-        .max()
-        .unwrap_or(i64::MIN);
-    if requests.iter().any(|a| a.ts_unix < latest_basis) {
+    let latest_basis = (basis.acts().iter().map(|a| a.ts_unix)).max();
+    if requests.iter().any(|a| Some(a.ts_unix) < latest_basis) {
         return Err("a new request predates the activation basis".into());
     }
     let established = basis.derive_at(at);
@@ -222,11 +217,8 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
         .filter(|a| a.status == crate::AdmissionState::Admitted)
         .map(|a| &a.act)
         .collect();
-    if projected
-        .ungoverned()
-        .iter()
-        .any(|(id, _)| accepted.contains(id))
-    {
+    let ungoverned = projected.ungoverned();
+    if ungoverned.iter().any(|(id, _)| accepted.contains(id)) {
         return Err("an admitted request was rejected by canon's native fold; this needs a lower projection seam".into());
     }
     let mut state = serde_json::to_value(&projected).map_err(|e| e.to_string())?;

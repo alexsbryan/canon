@@ -199,17 +199,9 @@ fn motion<'a>(log: &'a Log, a: &'a Act, effects: &[Effect], at: i64) -> Result<M
     let after = view(log, &preview, at)?;
     let old = serde_json::to_value(&before).expect("projection serializes");
     let new = serde_json::to_value(&after).expect("projection serializes");
-    if old.as_object().expect("projection object").keys().any(|k| {
-        ![
-            "commitments",
-            "grants",
-            "scopes",
-            "ratifications",
-            "policies",
-        ]
-        .contains(&k.as_str())
-            && old[k] != new[k]
-    }) {
+    let known = "commitments grants scopes ratifications policies";
+    let unknown = |k: &String| !known.split(' ').any(|n| n == k) && old[k] != new[k];
+    if (old.as_object().expect("projection object").keys()).any(unknown) {
         return Ok(placed(Err(
             "effect changes an institutional object this profile cannot yet classify",
         )));
@@ -293,12 +285,6 @@ fn settle(
                 m.ready_after = at;
                 continue;
             }
-            let p = Proposal {
-                id: &m.act.id,
-                scope: None,
-                at: m.act.ts_unix,
-                actor: &m.act.actor,
-            };
             m.decision.requirements = m
                 .rules
                 .iter()
@@ -308,8 +294,10 @@ fn settle(
                     verdict: evidence.ratify_under(
                         rule,
                         &Proposal {
+                            id: &m.act.id,
                             scope: scope.as_ref(),
-                            ..p
+                            at: m.act.ts_unix,
+                            actor: &m.act.actor,
                         },
                         at,
                     ),

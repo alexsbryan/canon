@@ -2,22 +2,19 @@
 //! An opt-in admission round; source history and canon-core remain unchanged.
 use std::{env, fs, process};
 
+const USAGE: &str = "usage: canon-institution --basis <acts.jsonl>|--arrangements <manifest.json> --log <acts.jsonl> --at <unix-seconds>";
+
 fn run() -> Result<(), String> {
     let args: Vec<_> = env::args().skip(1).collect();
-    if args.len() != 6
-        || !matches!(args[0].as_str(), "--basis" | "--arrangements")
-        || args[2] != "--log"
-        || args[4] != "--at"
-    {
-        return Err(
-            "usage: canon-institution --basis <acts.jsonl>|--arrangements <manifest.json> --log <acts.jsonl> --at <unix-seconds>"
-                .into(),
-        );
-    }
-    let basis = fs::read_to_string(&args[1]).map_err(|e| e.to_string())?;
-    let source = fs::read_to_string(&args[3]).map_err(|e| e.to_string())?;
-    let at = args[5].parse().map_err(|_| "--at needs Unix seconds")?;
-    let projected = if args[0] == "--basis" {
+    let args: Vec<_> = args.iter().map(String::as_str).collect();
+    let [mode @ ("--basis" | "--arrangements"), basis, "--log", source, "--at", at] = args[..]
+    else {
+        return Err(USAGE.into());
+    };
+    let basis = fs::read_to_string(basis).map_err(|e| e.to_string())?;
+    let source = fs::read_to_string(source).map_err(|e| e.to_string())?;
+    let at = at.parse().map_err(|_| "--at needs Unix seconds")?;
+    let projected = if mode == "--basis" {
         canon_institution::project(&basis, &source, at)?
     } else {
         canon_institution::interpret(
