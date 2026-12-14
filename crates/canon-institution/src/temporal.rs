@@ -6,7 +6,8 @@ use alloc::{
     vec::Vec,
 };
 use canon_core::{
-    Act, ActId, ActKind, Between, Effect, Log, Projection, Proposal, Ratify, Scope, Status, Verdict,
+    Act, ActId, ActKind, Between, Commitment, Effect, Log, Projection, Proposal, Ratify, Scope,
+    Status, Verdict,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -146,27 +147,14 @@ fn changed<'a, T: PartialEq>(before: &'a [T], after: &'a [T]) -> impl Iterator<I
 }
 
 fn jurisdictions(before: &Projection, after: &Projection) -> BTreeSet<Option<Scope>> {
-    let mut scopes = BTreeSet::new();
-    for c in changed(before.commitments(), after.commitments()) {
-        scopes.insert(
-            before
-                .scope_of(c.id())
-                .cloned()
-                .or_else(|| after.scope_of(c.id()).cloned()),
-        );
-    }
-    for (_, scope) in changed(before.bindings(), after.bindings()) {
-        scopes.insert(Some(scope.clone()));
-    }
-    for g in changed(before.grants(), after.grants()) {
-        scopes.insert(Some(g.scope.clone()));
-    }
-    for r in changed(before.ratifications(), after.ratifications()) {
-        scopes.insert(r.scope.clone());
-    }
-    for p in changed(before.policies(), after.policies()) {
-        scopes.insert(p.scope.clone());
-    }
+    let scope = |c: &Commitment| before.scope_of(c.id()).or(after.scope_of(c.id())).cloned();
+    let mut scopes: BTreeSet<_> = changed(before.commitments(), after.commitments())
+        .map(scope)
+        .collect();
+    scopes.extend(changed(before.bindings(), after.bindings()).map(|(_, s)| Some(s.clone())));
+    scopes.extend(changed(before.grants(), after.grants()).map(|g| Some(g.scope.clone())));
+    scopes.extend(changed(before.ratifications(), after.ratifications()).map(|r| r.scope.clone()));
+    scopes.extend(changed(before.policies(), after.policies()).map(|p| p.scope.clone()));
     scopes
 }
 
@@ -355,8 +343,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     if now < arrangements.boundary {
         return Err("view predates initial arrangements".into());
     }
-    let verified = canon_core::sign::verify(log.acts());
-    if !verified.unverified.is_empty() {
+    if !canon_core::sign::verify(log.acts()).unverified.is_empty() {
         return Err("source contains unverified acts".into());
     }
     // An effect stated for after the boundary is a fact the group decides
@@ -393,10 +380,8 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     while i < remaining.len() {
         let at = remaining[i].0;
         settle(log, &mut motions, &mut effects, at)?;
-        let end = remaining[i..]
-            .iter()
-            .position(|a| a.0 != at)
-            .map_or(remaining.len(), |n| i + n);
+        let end =
+            (remaining[i..].iter().position(|a| a.0 != at)).map_or(remaining.len(), |n| i + n);
         let (applied, asked): (Vec<_>, Vec<_>) = (remaining[i..end].iter())
             .partition(|&&(_, a, stated)| stated || is_evidence(a) || initial_place(log, a));
         let effect = |&&(_, a, _): &&(i64, &Act, bool)| Effect {
