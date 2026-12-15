@@ -7,6 +7,8 @@ renames that heading to the version, and its section becomes the release notes
 
 ## Unreleased
 
+## 0.8.0 — 2026-12-14
+
 ### Before you upgrade
 
 - `--allow-remote` on `canon conflicts` is refused: the flag guarded the endpoint
