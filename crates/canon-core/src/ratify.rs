@@ -746,6 +746,12 @@ impl<'a> Tally<'a> {
         self.objections.first().copied()
     }
 
+    /// The first objection, as the refusal it is.
+    fn refusal(&self) -> Option<(i64, String, String)> {
+        let (at, by, why) = self.first_objection()?;
+        Some((at, by.to_string(), why.to_string()))
+    }
+
     /// A position against: always counted against, and an objection only
     /// when it gives a reason.
     fn object(&mut self, at: i64, who: Person<'a>, why: &'a str) {
@@ -817,27 +823,15 @@ impl Canon {
             .and_then(|s| personal_owner(s));
         let mut best: Option<(&AdoptedRatify, i64)> = None;
         for r in &self.ratifications {
-            if let Some(root) = own_root {
-                let inside = r
-                    .scope
-                    .as_ref()
-                    .is_some_and(|rs| personal_owner(rs) == Some(root));
-                if !inside {
-                    continue;
-                }
+            let owner = r.scope.as_ref().and_then(|rs| personal_owner(rs));
+            if own_root.is_some() && owner != own_root {
+                continue;
             }
             let Verdict::Ratified { since, .. } = r.verdict else {
                 continue;
             };
-            if since > at {
-                continue;
-            }
-            let applies = match (&r.scope, scope) {
-                (None, _) => true,
-                (Some(s), Some(target)) => s.covers(target),
-                (Some(_), None) => false,
-            };
-            if !applies {
+            let applies = (r.scope.as_ref()).is_none_or(|s| scope.is_some_and(|t| s.covers(t)));
+            if since > at || !applies {
                 continue;
             }
             let depth = r.scope.as_ref().map_or(0, Scope::depth);
@@ -994,13 +988,18 @@ impl Canon {
         scopes
     }
 
-    /// What any person said about a proposal, at or after `from`. What
-    /// decides an agent's proposal in a scope nobody holds, where there are
-    /// no holders to count.
-    fn people_said<'a>(&'a self, p: &Proposal, from: i64) -> Tally<'a> {
+    /// Every word of the people `counts` keeps about a proposal, each one
+    /// counted. Where the first yes or reasoned no from any of them decides
+    /// (an agent's proposal in a scope nobody holds, a retraction), so a
+    /// later word never moves it.
+    fn people_said<'a>(
+        &'a self,
+        p: &Proposal,
+        counts: impl Fn(&crate::fold::Stated) -> bool,
+    ) -> Tally<'a> {
         let mut said: Vec<(Person<'a>, &crate::fold::Stated)> = self
             .people_on(p.id.as_str())
-            .filter(|(_, s)| s.at >= from)
+            .filter(|(_, s)| counts(s))
             .collect();
         said.sort_by_key(|(_, s)| s.at);
         let mut t = Tally::default();
@@ -1247,9 +1246,6 @@ impl<'a, E: Electorate> Count<'a, E> {
             return self.judge_share(bar, p, t, from, now);
         }
         let here = where_(p.scope);
-        let objection = |o: Option<(i64, Person, &str)>| {
-            o.map(|(at, by, why)| (at, by.to_string(), why.to_string()))
-        };
         match rule {
             Ratify::Standing => {
                 // **Agents never mint, open or not.** An open scope lets a
@@ -1259,12 +1255,12 @@ impl<'a, E: Electorate> Count<'a, E> {
                 // scope there is nobody narrower to ask, so any person's
                 // word decides.
                 if !is_human(p.actor) && self.1.nobody_holds_before(p.scope, from) {
-                    let people = self.0.people_said(p, from);
+                    let people = self.0.people_said(p, |s| s.at >= from);
                     return Outcome {
                         completed: people.approved.first().map(|(who, at)| {
                             (*at, format!("approved by {who}; nobody was in charge of {here}"))
                         }),
-                        refused: objection(people.first_objection()),
+                        refused: people.refusal(),
                         needs: format!(
                             "a person's approval — nobody is in charge of {here} yet, and the proposer is \
                              not a person"
@@ -1296,7 +1292,7 @@ impl<'a, E: Electorate> Count<'a, E> {
                 };
                 Outcome {
                     completed,
-                    refused: objection(t.first_objection()),
+                    refused: t.refusal(),
                     needs: format!(
                         "approval from one person in charge of {}{}",
                         self.1.held_as(p.scope, now),
@@ -1310,12 +1306,9 @@ impl<'a, E: Electorate> Count<'a, E> {
             }
             Ratify::Joint { holders } => {
                 let named = |who: &str| holders.iter().any(|h| h == who);
-                let refused = objection(
-                    t.objections
-                        .iter()
-                        .find(|(_, by, _)| named(by.actor()))
-                        .copied(),
-                );
+                let refused = (t.objections.iter())
+                    .find(|(_, by, _)| named(by.actor()))
+                    .map(|(at, by, why)| (*at, by.to_string(), why.to_string()));
                 let missing: Vec<&str> = holders
                     .iter()
                     .map(String::as_str)
@@ -1342,30 +1335,19 @@ impl<'a, E: Electorate> Count<'a, E> {
             Ratify::Threshold { approve, block } => {
                 // Refused the moment the block-th objection landed; the
                 // first reasoned one, if any, is the quoted `why`.
-                let refused = if *block > 0 && t.against.len() >= *block {
-                    let (at, _) = t.against[*block - 1];
-                    Some(t.first_objection().map_or(
-                        (
-                            at,
-                            String::new(),
-                            format!("{} of those in charge objected", t.against.len()),
-                        ),
-                        |(_, by, why)| (at, by.to_string(), why.to_string()),
-                    ))
-                } else {
-                    None
-                };
-                let completed = (t.approved.len() >= *approve).then(|| {
-                    let done = if *approve == 0 {
-                        from
-                    } else {
-                        t.approved[*approve - 1].1
-                    };
-                    (
-                        done,
-                        format!("{} of {approve} needed approvals", t.approved.len()),
-                    )
+                let blocked = block.checked_sub(1).and_then(|i| t.against.get(i));
+                let refused = blocked.map(|&(at, _)| match t.refusal() {
+                    Some((_, by, why)) => (at, by, why),
+                    None => (
+                        at,
+                        String::new(),
+                        format!("{} of those in charge objected", t.against.len()),
+                    ),
                 });
+                let done =
+                    (approve.checked_sub(1)).map_or(Some(from), |i| t.approved.get(i).map(|a| a.1));
+                let how = format!("{} of {approve} needed approvals", t.approved.len());
+                let completed = done.map(|done| (done, how));
                 Outcome {
                     completed,
                     refused,
@@ -1387,7 +1369,7 @@ impl<'a, E: Electorate> Count<'a, E> {
                             format!("{days} day(s) passed with no objection from anyone in charge"),
                         )
                     }),
-                    refused: objection(t.first_objection()),
+                    refused: t.refusal(),
                     needs: format!(
                         "no objection from anyone in charge before {}",
                         crate::date::ymd(due)
@@ -1483,11 +1465,7 @@ impl<'a, E: Electorate> Count<'a, E> {
             let ended = (self.1)
                 .holding_ended(p.scope, voter, from, now)
                 .map(|at| (at, None));
-            let Some((at, why)) = [said, ended]
-                .into_iter()
-                .flatten()
-                .min_by_key(|(at, _)| *at)
-            else {
+            let Some((at, why)) = said.into_iter().chain(ended).min_by_key(|(at, _)| *at) else {
                 continue;
             };
             let first_yes = approved.iter().find(|(who, _)| who.actor() == voter);
@@ -1614,12 +1592,8 @@ impl<'a, E: Electorate> Count<'a, E> {
                 .turnover_after(p.scope, t1)
                 .map(|(b, who)| (b, Some(who))),
         };
-        if let Some((at, by, why)) = self.tally(p, Some(t1), false).first_objection() {
-            return Verdict::Refused {
-                at,
-                by: by.to_string(),
-                why: why.to_string(),
-            };
+        if let Some((at, by, why)) = self.tally(p, Some(t1), false).refusal() {
+            return Verdict::Refused { at, by, why };
         }
         // Approvals count from the boundary on. Tallied from there rather
         // than filtered afterwards, so a holder who approved too early and
@@ -1659,24 +1633,11 @@ impl<'a, E: Electorate> Count<'a, E> {
 
     fn judge_retraction(&self, p: &Proposal, now: i64) -> Verdict {
         let here = where_(p.scope);
-        let mut said: Vec<(Person, &crate::fold::Stated)> = (self.0)
-            .people_on(p.id.as_str())
-            .filter(|(_, s)| self.1.may_govern(&s.by, p.scope, s.at))
-            .collect();
-        said.sort_by_key(|(_, s)| s.at);
-        let completed = said
-            .iter()
-            .find(|(_, s)| s.position.pull == Pull::Toward)
-            .map(|(who, s)| (s.at, format!("approved by {who}, in charge of {here}")));
-        let refused = said
-            .iter()
-            .find(|(_, s)| {
-                s.position.pull == Pull::Against && !s.position.because.trim().is_empty()
-            })
-            .map(|(who, s)| (s.at, who.to_string(), s.position.because.clone()));
+        let t = (self.0).people_said(p, |s| self.1.may_govern(&s.by, p.scope, s.at));
         settle(Outcome {
-            completed,
-            refused,
+            completed: (t.approved.first())
+                .map(|(who, at)| (*at, format!("approved by {who}, in charge of {here}"))),
+            refused: t.refusal(),
             needs: format!(
                 "approval from a person in charge of {}",
                 self.1.held_as(p.scope, now)
