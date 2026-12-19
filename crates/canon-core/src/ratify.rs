@@ -36,12 +36,18 @@
 //! ratification, and an agent never ratifies its own proposal by holding
 //! standing: a monitor is answerable to the people, not the other way round.
 //! An agent with standing may propose and may object; it cannot mint.
+//! Each person counts once, by their latest word: a no takes back their
+//! yes, the proposer's own act included, a yes takes back their no, and a
+//! second no is not a second objection.
 //!
 //! **First word wins.** A reasoned objection refuses a proposal only if it
 //! lands before the proposal completed. An objection written a year after a
 //! rule was carried is on the record and changes nothing — otherwise one
 //! holder could unmake any settled rule at any time, and through the rule of
-//! rules, unmake everything decided under it.
+//! rules, unmake everything decided under it. So a later word replaces an
+//! earlier one only while the proposal is still open: a no that refused it
+//! stays its refusal, and a yes taken back after it was carried takes back
+//! nothing.
 //!
 //! **What the default is.** [`Ratify::Standing`]: whoever holds the scope may
 //! write into it directly, and a scope nobody holds is open to people. That
@@ -729,16 +735,21 @@ fn is_human(actor: &str) -> bool {
 
 /// The counted word of the people a rule names, in time order. Every entry
 /// is a [`Person`], so nothing but a person's word can be counted here.
+///
+/// From [`Count::tally`] each person is in it once, by their latest word: in
+/// `approved`, or in `against` (and `objections` when they gave a reason).
 #[derive(Default)]
 struct Tally<'a> {
-    /// Who approved and when they first did. The proposer's own act, when it
-    /// counts, is the earliest entry.
+    /// Who approved and since when they have. The proposer's own act, when
+    /// it counts, is the earliest entry.
     approved: Vec<(Person<'a>, i64)>,
     /// Reasoned objections: `(at, by, why)`.
     objections: Vec<(i64, Person<'a>, &'a str)>,
     /// Every position against, reasoned or not, by time. Threshold's block
     /// counts these.
     against: Vec<(i64, Person<'a>)>,
+    /// When somebody turned, yes to no or no to yes.
+    turns: Vec<i64>,
 }
 
 impl<'a> Tally<'a> {
@@ -750,6 +761,30 @@ impl<'a> Tally<'a> {
     fn refusal(&self) -> Option<(i64, String, String)> {
         let (at, by, why) = self.first_objection()?;
         Some((at, by.to_string(), why.to_string()))
+    }
+
+    /// A person's latest word, which replaces what they said before, so each
+    /// counts once: the same word again keeps when they first said it, and a
+    /// no given a reason later becomes an objection then.
+    fn say(&mut self, who: Person<'a>, toward: bool, at: i64, why: &'a str) {
+        let yes = self.approved.iter().any(|(w, _)| *w == who);
+        let no = self.against.iter().any(|(_, w)| *w == who);
+        if (yes, no) != (toward, !toward) {
+            if yes || no {
+                self.turns.push(at);
+            }
+            self.approved.retain(|(w, _)| *w != who);
+            self.against.retain(|(_, w)| *w != who);
+            self.objections.retain(|(_, w, _)| *w != who);
+            match toward {
+                true => self.approved.push((who, at)),
+                false => self.against.push((at, who)),
+            }
+        }
+        let objected = self.objections.iter().any(|(_, w, _)| *w == who);
+        if !toward && !objected && !why.trim().is_empty() {
+            self.objections.push((at, who, why));
+        }
     }
 
     /// A position against: always counted against, and an objection only
@@ -767,6 +802,15 @@ struct Outcome {
     completed: Option<(i64, String)>,
     refused: Option<(i64, String, String)>,
     needs: String,
+}
+
+impl Outcome {
+    /// When it concluded anything, completed or refused.
+    fn settled_at(&self) -> Option<i64> {
+        let done = self.completed.as_ref().map(|(at, _)| *at);
+        let refused = self.refused.as_ref().map(|(at, _, _)| *at);
+        done.into_iter().chain(refused).min()
+    }
 }
 
 /// First word wins: refused only if the objection precedes completion.
@@ -1018,7 +1062,9 @@ impl Canon {
         let count = Count(self, Own(self));
         match rule {
             Ratify::Twice { each, between } => count.judge_twice(each, between, p, now),
-            _ => settle(count.judge_once(rule, p, &count.tally(p, None, true), p.at, now)),
+            _ => settle(
+                count.as_it_stood(p, None, true, |t| count.judge_once(rule, p, t, p.at, now)),
+            ),
         }
     }
 
@@ -1205,38 +1251,65 @@ impl Electorate for Own<'_> {
 struct Count<'a, E>(&'a Canon, E);
 
 impl<'a, E: Electorate> Count<'a, E> {
-    /// What the people the rule names said about it. Only human holders
-    /// count; the record keeps everyone's word, ratification counts the
-    /// people the rule names. `after` drops everything at or before a
-    /// moment; `implicit` counts the proposer's own act as their approval.
-    fn tally(&self, p: &Proposal<'a>, after: Option<i64>, implicit: bool) -> Tally<'a> {
+    /// What the people the rule names said about it, as it stood at `until`.
+    /// Only human holders count; the record keeps everyone's word,
+    /// ratification counts the people the rule names. `after` drops
+    /// everything at or before a moment; `implicit` counts the proposer's
+    /// own act as their approval.
+    ///
+    /// **Each person counts once, by their latest word.** A no takes back
+    /// their yes, the proposer's own act included, and a yes takes back their
+    /// no; saying the same again counts once, from when they first said it.
+    /// A word counts only from someone holding the scope when they say it,
+    /// so a word from someone who no longer does takes nothing back.
+    fn tally(&self, p: &Proposal<'a>, after: Option<i64>, until: i64, implicit: bool) -> Tally<'a> {
         let mut t = Tally::default();
         if let Some(who) = self.1.holding(p.scope, p.actor, p.at).filter(|_| implicit) {
-            t.approved.push((who, p.at));
+            t.say(who, true, p.at, "");
         }
         let mut said: Vec<&crate::fold::Stated> = (self.0)
             .positions
             .iter()
-            .filter(|s| s.about == p.id.as_str() && after.is_none_or(|a| s.at > a))
+            .filter(|s| s.about == p.id.as_str() && after.is_none_or(|a| s.at > a) && s.at <= until)
             .collect();
         said.sort_by_key(|s| s.at);
         for s in said {
             let Some(who) = self.1.holding(p.scope, &s.by, s.at) else {
                 continue;
             };
-            match s.position.pull {
-                Pull::Toward => {
-                    if !t.approved.iter().any(|(w, _)| *w == who) {
-                        t.approved.push((who, s.at));
-                    }
-                }
-                Pull::Against => t.object(s.at, who, &s.position.because),
-            }
+            let toward = s.position.pull == Pull::Toward;
+            t.say(who, toward, s.at, &s.position.because);
         }
         // By time, so "the n-th approval" means what it says. Stable, so
         // the proposer's own act stays ahead of anything in its second.
         t.approved.sort_by_key(|(_, at)| *at);
         t
+    }
+
+    /// What `judge` makes of the word as it stood, kept from the first
+    /// moment it concludes anything. A later word replaces an earlier one
+    /// only while the proposal is open: first word wins, so a no after a
+    /// rule was carried unmakes nothing, and a no that refused it stays.
+    ///
+    /// Read just before each second somebody turned (yes to no, or no to
+    /// yes), then as it stands. Between turns words only add up, so a
+    /// reading at a turn's eve settles as early as any second before it
+    /// would; with no turn it is the one reading it always was.
+    fn as_it_stood(
+        &self,
+        p: &Proposal<'a>,
+        after: Option<i64>,
+        implicit: bool,
+        judge: impl Fn(&Tally<'a>) -> Outcome,
+    ) -> Outcome {
+        let all = self.tally(p, after, i64::MAX, implicit);
+        for &turn in &all.turns {
+            let o = judge(&self.tally(p, after, turn - 1, implicit));
+            if o.settled_at().is_some_and(|at| at < turn) {
+                return o;
+            }
+        }
+        judge(&all)
     }
 
     /// One rule, one tally. `from` is when the clock starts for `consent`
@@ -1437,11 +1510,11 @@ impl<'a, E: Electorate> Count<'a, E> {
             };
             (*at, how)
         });
-        // Who can no longer approve, and from when: their first word against
+        // Who can no longer approve, and from when: their word against
         // (a reasoned objection when the bar is everyone, as under `joint`;
         // any position against below it, as `threshold` counts its block),
-        // or the moment their standing ended. An approval first keeps them
-        // counted, whatever they said after: first word wins.
+        // or the moment their standing ended. An approval made before their
+        // standing ended keeps them counted: leaving takes back no yes.
         let mut lost: Vec<(i64, &str, Option<&str>)> = Vec::new();
         for &voter in &voters {
             let said = if all {
@@ -1571,7 +1644,7 @@ impl<'a, E: Electorate> Count<'a, E> {
 
     fn judge_twice(&self, each: &Ratify, between: &Between, p: &Proposal, now: i64) -> Verdict {
         // First vote: everything said, and the proposer's own act counts.
-        let first = self.judge_once(each, p, &self.tally(p, None, true), p.at, now);
+        let first = self.as_it_stood(p, None, true, |t| self.judge_once(each, p, t, p.at, now));
         let Some((t1, how1)) = first.completed.clone() else {
             return match settle(first) {
                 Verdict::Proposed { needs } => Verdict::Proposed {
@@ -1592,14 +1665,14 @@ impl<'a, E: Electorate> Count<'a, E> {
                 .turnover_after(p.scope, t1)
                 .map(|(b, who)| (b, Some(who))),
         };
-        if let Some((at, by, why)) = self.tally(p, Some(t1), false).refusal() {
+        let objected = self.as_it_stood(p, Some(t1), false, |t| Outcome {
+            completed: None,
+            refused: t.refusal(),
+            needs: String::new(),
+        });
+        if let Some((at, by, why)) = objected.refused {
             return Verdict::Refused { at, by, why };
         }
-        // Approvals count from the boundary on. Tallied from there rather
-        // than filtered afterwards, so a holder who approved too early and
-        // again in time is counted the second time.
-        let b = boundary.as_ref().map_or(i64::MAX, |(b, _)| *b);
-        let second = self.tally(p, Some(b), false);
         let Some((b, joined)) = boundary else {
             return Verdict::Proposed {
                 needs: format!(
@@ -1614,7 +1687,10 @@ impl<'a, E: Electorate> Count<'a, E> {
                 needs: format!("a second approval after {}", crate::date::ymd(b)),
             };
         }
-        let outcome = self.judge_once(each, p, &second, b, now);
+        // Approvals count from the boundary on. Tallied from there rather
+        // than filtered afterwards, so a holder who approved too early and
+        // again in time is counted the second time.
+        let outcome = self.as_it_stood(p, Some(b), false, |t| self.judge_once(each, p, t, b, now));
         let gap = match joined {
             Some(who) => format!("after {who} joined {}", crate::date::ymd(b)),
             None => format!("after {}", crate::date::ymd(b)),
@@ -1945,7 +2021,7 @@ mod tests {
         // Handed three voters, the same words ratify at the second approval,
         // and neither the stranger's objection nor the agent's yes is counted.
         let count = Count(&canon, Three);
-        let t = count.tally(&p, None, true);
+        let t = count.tally(&p, None, i64::MAX, true);
         assert_eq!(t.approved.len(), 2);
         assert!(t.against.is_empty());
         let handed = settle(count.judge_once(&majority, &p, &t, p.at, 200));

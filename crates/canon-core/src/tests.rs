@@ -2498,6 +2498,145 @@ fn an_objection_after_a_rule_is_settled_does_not_unmake_it() {
     ));
 }
 
+/// The governed house with Rae and Ola cooking too: four in the kitchen,
+/// under `rule`, and Theo's pan put to them at 100.
+fn four_cooks(rule: &str) -> (Vec<Act>, ActId) {
+    let mut acts = governed_house();
+    acts.push(grant("human:rae", "house.kitchen", None, 20));
+    acts.push(grant("human:ola", "house.kitchen", None, 20));
+    acts.push(ratification_at(rule, "house.kitchen", 30, "human:dana"));
+    let pan = assert_at("Wash your own pan.", 100, "human:theo");
+    acts.push(scoped_at(&pan.id, "house.kitchen", 100));
+    acts.push(pan.clone());
+    (acts, pan.id)
+}
+
+fn read_of(acts: &[Act], id: &ActId) -> Status {
+    let canon = Log::from_acts(acts.to_vec()).derive_at(1_000);
+    canon.get(id).unwrap().status.clone()
+}
+
+/// What it still needs, when it is still a proposal; the status when not.
+fn needs_of(acts: &[Act], id: &ActId, why: &str) -> String {
+    match read_of(acts, id) {
+        Status::Proposed { needs } => needs,
+        other => panic!("{why}: {other:?}"),
+    }
+}
+
+#[test]
+fn a_second_no_from_the_same_person_is_not_a_second_objection() {
+    // Two of the four have to object before it stops.
+    let (mut acts, pan) = four_cooks("threshold:2/2");
+    acts.push(object_at(&pan, 150, "human:dana", "pans soak overnight"));
+    acts.push(object_at(&pan, 160, "human:dana", "still: they soak"));
+    let got = read_of(&acts, &pan);
+    assert!(
+        matches!(got, Status::Proposed { .. }),
+        "one person, one no: {got:?}"
+    );
+    // A second person is what makes two.
+    acts.push(object_at(&pan, 170, "human:sam", "agree with Dana"));
+    let got = read_of(&acts, &pan);
+    assert!(matches!(got, Status::Refused { .. }), "{got:?}");
+}
+
+#[test]
+fn a_no_after_a_yes_takes_the_yes_back_while_the_proposal_is_open() {
+    // Threshold: two approvals carry it, two objections stop it.
+    let (mut acts, pan) = four_cooks("threshold:2/2");
+    acts.push(approve_at(&pan, 150, "human:dana"));
+    acts.push(object_at(&pan, 160, "human:dana", "changed my mind"));
+    acts.push(approve_at(&pan, 170, "human:sam"));
+    let needs = needs_of(
+        &acts,
+        &pan,
+        "Dana's yes is taken back, so Sam's is the only one",
+    );
+    assert!(needs.starts_with("1 more approval"), "{needs}");
+
+    // A share alike: a majority of the four is three, and Dana is now a no.
+    let (mut acts, pan) = four_cooks("majority");
+    acts.push(approve_at(&pan, 150, "human:dana"));
+    acts.push(object_at(&pan, 160, "human:dana", "changed my mind"));
+    acts.push(approve_at(&pan, 170, "human:sam"));
+    acts.push(approve_at(&pan, 180, "human:rae"));
+    let needs = needs_of(&acts, &pan, "two yeses of the three needed");
+    assert!(
+        needs.contains("human:ola") && !needs.contains("human:dana"),
+        "{needs}"
+    );
+
+    // First word wins still: once carried, a yes taken back takes back nothing.
+    let (mut acts, pan) = four_cooks("threshold:2/2");
+    acts.push(approve_at(&pan, 150, "human:dana"));
+    acts.push(approve_at(&pan, 155, "human:rae"));
+    acts.push(object_at(&pan, 160, "human:dana", "changed my mind"));
+    let canon = Log::from_acts(acts).derive_at(1_000);
+    let v = canon.ratify(canon.get(&pan).unwrap(), 1_000);
+    assert!(
+        matches!(v, crate::ratify::Verdict::Ratified { since: 155, .. }),
+        "{v:?}"
+    );
+}
+
+#[test]
+fn a_yes_after_a_no_takes_the_no_back() {
+    let (mut acts, pan) = four_cooks("threshold:2/2");
+    acts.push(object_at(
+        &pan,
+        150,
+        "human:dana",
+        "not until the rack is fixed",
+    ));
+    acts.push(approve_at(&pan, 160, "human:dana"));
+    acts.push(object_at(&pan, 170, "human:sam", "too strict"));
+    let got = read_of(&acts, &pan);
+    assert!(
+        matches!(got, Status::Proposed { .. }),
+        "Dana's no is taken back, so Sam's is the only one: {got:?}"
+    );
+    // And Dana's yes counts toward the two.
+    acts.push(approve_at(&pan, 180, "human:rae"));
+    let canon = Log::from_acts(acts).derive_at(1_000);
+    let v = canon.ratify(canon.get(&pan).unwrap(), 1_000);
+    assert!(
+        matches!(v, crate::ratify::Verdict::Ratified { since: 180, .. }),
+        "{v:?}"
+    );
+
+    // First word wins still: where one no stops it, a yes after is too late.
+    let (mut acts, pan) = four_cooks("threshold:2/1");
+    acts.push(object_at(
+        &pan,
+        150,
+        "human:dana",
+        "not until the rack is fixed",
+    ));
+    acts.push(approve_at(&pan, 160, "human:dana"));
+    acts.push(approve_at(&pan, 170, "human:sam"));
+    let got = read_of(&acts, &pan);
+    assert!(matches!(got, Status::Refused { .. }), "{got:?}");
+}
+
+#[test]
+fn the_proposers_own_yes_is_taken_back_by_their_later_no() {
+    // Dana cooks, so her own write is her approval, until she says no.
+    let (mut acts, _) = four_cooks("threshold:2/2");
+    let pan = assert_at("Wash your own pan.", 100, "human:dana");
+    acts.push(scoped_at(&pan.id, "house.kitchen", 100));
+    acts.push(pan.clone());
+    acts.push(object_at(
+        &pan.id,
+        150,
+        "human:dana",
+        "on second thought, no",
+    ));
+    acts.push(approve_at(&pan.id, 160, "human:sam"));
+    let needs = needs_of(&acts, &pan.id, "Sam's is the only yes standing");
+    assert!(needs.starts_with("1 more approval"), "{needs}");
+}
+
 #[test]
 fn twice_by_turnover_waits_for_someone_who_did_not_hold_the_kitchen_at_the_first_approval() {
     let mut acts = governed_house();

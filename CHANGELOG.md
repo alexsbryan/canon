@@ -9,6 +9,18 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Before you upgrade
 
+- A person who takes more than one position on a proposal now counts once,
+  by their latest word while the proposal is still open. A second no is not
+  a second objection; a no takes back their earlier yes, and the proposer's
+  own write stops counting as their approval once they say no; a yes takes
+  back their earlier no. Before, every no counted, and a yes still counted
+  after the same person said no, so a threshold or share could be met or
+  blocked by one person's changes of mind. First word wins as before: once a
+  proposal is carried or refused, nobody's later word moves it. A record in
+  which nobody said no twice, changed their position or objected to their
+  own proposal reads as before; every record we could check reads as
+  before.
+
 - The optional institution reader (`canon-institution`, `interpret` and
   `--arrangements`) no longer stops at a request it cannot place. A proposal
   in no room anyone holds, one placed in two rooms as it was written, or one

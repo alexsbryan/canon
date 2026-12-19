@@ -404,6 +404,14 @@ own write by holding standing. A holder is one whose grant covers the scope
 and is held at the time of the position, and who holds it at the deepest
 level anyone does — subsidiarity, applied to authorship.
 
+Each holder counts once, by their latest counted position: `against`
+takes back their earlier `toward` (the proposer's own write included, where
+it counts as their approval), `toward` takes back their earlier `against`,
+and a repeated position counts once, from the first of the run. The
+proposal is read as these positions stood after each second somebody spoke,
+and settles at the first second it completes or is refused; a position after
+that is kept and changes nothing, as above.
+
 A `supersede` retires its targets only once the new commitment is
 `active`. A proposed replacement leaves the rule it would replace standing.
 
