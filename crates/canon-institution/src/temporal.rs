@@ -219,7 +219,11 @@ fn motion<'a>(
     let new = serde_json::to_value(&after).expect("projection serializes");
     let known = "commitments grants scopes ratifications policies";
     let unknown = |k: &String| !known.split(' ').any(|n| n == k) && old[k] != new[k];
-    if (old.as_object().expect("projection object").keys()).any(unknown) {
+    // Taking back your own word is yours, as in canon's fold: no longer live, it counts toward nothing.
+    let mine = |w: &Act| w.actor == a.actor && matches!(w.kind, K::Position { .. });
+    let takes_back = matches!(a.kind, K::Revert { .. })
+        && (targets(a).iter()).all(|t| log.acts().iter().any(|w| w.id == *t && mine(w)));
+    if !takes_back && (old.as_object().expect("projection object").keys()).any(unknown) {
         return refused("effect changes an institutional object this profile cannot yet classify");
     }
     let personal_exit = matches!(&a.kind, K::Withdraw { holder, .. } if holder == &a.actor);
@@ -227,7 +231,7 @@ fn motion<'a>(
     let personal_cancel = !cancelled.is_empty()
         && cancelled.len() == targets(a).len()
         && cancelled.iter().all(|b| b.actor == a.actor);
-    let personal = personal_exit || personal_cancel;
+    let personal = personal_exit || personal_cancel || takes_back;
     let mut scopes = BTreeSet::new();
     if !personal {
         scopes = jurisdictions(&before, &after);

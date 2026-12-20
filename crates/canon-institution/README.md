@@ -66,13 +66,16 @@ counted from every moment its gap can end), when the same record read again
 can differ. It is not in the JSON view. A settled decision is not undone
 by a late objection, and restoring authority cannot backdate a previously
 unpassable decision. An adopted agent proposal does not remain the agent's to
-repeal. Own pending cancellation and own resignation are explicit profile choices.
-Standing a change would end never decides it: each room the change touches is
-put to the people who would hold it without that standing (every grant of that
-holder in that room), under the room's own procedure, so a group takes back a
-role it gave the way it decides anything there. A change that would end
-someone's standing in their own room (a scope named for them) is refused as
-unsupported, as is one touching a room nobody else holds.
+repeal. Own pending cancellation, own resignation and taking back your own
+position by reverting it are explicit profile choices: a reverted position is
+admitted unasked and counts toward nothing still pending, while a decision it
+helped settle stands. Standing a change would end never decides it: each room
+the change touches is put to the people who would hold it without that
+standing (every grant of that holder in that room), under the room's own
+procedure, so a group takes back a role it gave the way it decides anything
+there. A change that would end someone's standing in their own room (a scope
+named for them) is refused as unsupported, as is one touching a room nobody
+else holds.
 
 `Institution` has private construction and a typed `AdmissionState`; raw
 mechanical facts and its pending queue are separate. Serde and `to_json` have

@@ -36,6 +36,14 @@ renames that heading to the version, and its section becomes the release notes
   own proposal reads as before; every record we could check reads as
   before.
 
+- The institution reader admits a person's reversal of their own position
+  on a proposal without asking anyone, as canon's fold does, and the
+  position then counts toward nothing still pending. Before, the reversal
+  was refused as changing something the profile could not classify, and the
+  yes went on counting: a proposal could pass on a yes its author had taken
+  back. A decision the yes helped settle before it was taken back stands, as
+  it does after a later no. A reversal of somebody else's position is still
+  refused. No record we could check reverts a position.
 - The optional institution reader (`canon-institution`, `interpret` and
   `--arrangements`) no longer stops at a request it cannot place. A proposal
   in no room anyone holds, one placed in two rooms as it was written, or one

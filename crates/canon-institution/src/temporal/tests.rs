@@ -1032,6 +1032,49 @@ fn one_member_cannot_undo_the_houses_adoption_by_the_older_reading() {
         .all(|x| !matches!(x.verdict, Verdict::Ratified { .. })));
 }
 
+fn take_back(word: &Act, at: i64, by: &str) -> Act {
+    let targets = vec![word.id.clone()];
+    act(
+        ActKind::Revert {
+            targets,
+            rationale: "taken back".into(),
+        },
+        at,
+        by,
+    )
+}
+
+#[test]
+fn a_yes_its_author_takes_back_before_the_proposal_settles_no_longer_counts() {
+    use crate::AdmissionState::{Admitted, Proposed, Refused};
+    let (basis, proposal) = basis(false, joint());
+    let (yes, also) = (vote(&proposal.id, A, 10), vote(&proposal.id, B, 20));
+    let back = take_back(&yes, 15, A);
+    let result = run(&basis, vec![yes.clone(), back.clone(), also.clone()], 30);
+    assert_eq!(receipt(&result, &back.id).status(), Admitted);
+    let decision = receipt(&result, &proposal.id);
+    assert_eq!(
+        (decision.status(), decision.effective_at()),
+        (Proposed, None)
+    );
+    assert!(result.projection().get(&proposal.id).is_none());
+
+    // Once settled, first word wins: the rule stands, as a later no would leave it.
+    let back = take_back(&yes, 25, A);
+    let result = run(&basis, vec![yes.clone(), also.clone(), back.clone()], 30);
+    assert_eq!(receipt(&result, &back.id).status(), Admitted);
+    assert_eq!(receipt(&result, &proposal.id).effective_at(), Some(20));
+    assert!(result.projection().get(&proposal.id).is_some());
+
+    // Somebody else's yes is not theirs to take back.
+    let theirs = take_back(&also, 25, A);
+    let result = run(&basis, vec![yes, also, theirs.clone()], 30);
+    let decision = receipt(&result, &theirs.id);
+    assert_eq!(decision.status(), Refused);
+    assert!(decision.unsupported().is_some());
+    assert_eq!(receipt(&result, &proposal.id).effective_at(), Some(20));
+}
+
 // Timing, not a check: `cargo test --release -p canon-institution --lib -- --ignored --nocapture timing`
 // (`TIMING_N=200` for one size). A club of three reads `n` proposals once, at the end: each passes with two yeses,
 // or every fourth waits on nobody's yes. The fastest of three readings is printed.
