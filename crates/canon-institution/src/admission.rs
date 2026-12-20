@@ -182,11 +182,8 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
         let scope = projected.scope_of(c.id());
         json!({"id": c.id(), "text": c.text(), "status": c.status(), "actor": c.actor(), "scope": scope})
     };
-    state["commitments"] = json!(projected
-        .commitments()
-        .iter()
-        .map(entry)
-        .collect::<Vec<_>>());
+    let commitments: Vec<_> = projected.commitments().iter().map(entry).collect();
+    state["commitments"] = json!(commitments);
     Ok(json!({
         "interpretation": "shared-assent-v1", "boundary": "fixed-basis admission round", "at": at,
         "basis_sha256": canon_core::id::digest_hex(basis_text.as_bytes()),

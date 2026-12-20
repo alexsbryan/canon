@@ -359,10 +359,8 @@ fn settle(
                 verdict: evidence.ratify_under(rule, &asked(m.act, s.as_ref(), filed), at),
             };
             m.decision.requirements = m.rules.iter().map(judged).collect();
-            let (status, since) = crate::decision::resolve(
-                m.decision.requirements.iter().map(|r| &r.verdict),
-                m.ready_after,
-            );
+            let verdicts = m.decision.requirements.iter().map(|r| &r.verdict);
+            let (status, since) = crate::decision::resolve(verdicts, m.ready_after);
             m.decision.status = status;
             if let Some(since) = since {
                 effects.push(effect(&m.act.id, since));
