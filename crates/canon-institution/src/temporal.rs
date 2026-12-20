@@ -392,10 +392,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         .partition(|e| e.effective_at <= arrangements.boundary);
     view(log, &effects, arrangements.boundary)?;
     let unknown = |id: &ActId| !log.acts().iter().any(|a| a.id == *id);
-    let later: BTreeMap<_, _> = later
-        .into_iter()
-        .map(|e| (e.source, e.effective_at))
-        .collect();
+    let later = BTreeMap::from_iter(later.into_iter().map(|e| (e.source, e.effective_at)));
     if later.keys().any(unknown) {
         return Err("an initial effect names no source record".into());
     }

@@ -6,7 +6,7 @@ use alloc::{
 };
 
 use crate::AdmissionState as State;
-use canon_core::{Act, ActId, ActKind as K, Canon, Grant, Log, Scope, Status, Verdict};
+use canon_core::{Act, ActId, ActKind as K, Canon, Commitment, Grant, Log, Scope, Status, Verdict};
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -25,8 +25,7 @@ struct Admission {
 }
 
 fn scope_of(canon: &Canon, target: &ActId) -> Result<Scope, String> {
-    let unscoped = || format!("unscoped target {target}");
-    canon.scope_of(target).cloned().ok_or_else(unscoped)
+    (canon.scope_of(target).cloned()).ok_or_else(|| format!("unscoped target {target}"))
 }
 
 // Operation dispatch describes effects. It does not decide quorum or permissions.
@@ -85,17 +84,11 @@ fn effects(
     Ok(scopes)
 }
 
-fn admit(
-    act: &Act,
-    scopes: BTreeSet<Scope>,
-    basis: &Canon,
-    evidence: &Canon,
-    at: i64,
-) -> Admission {
+fn admit(act: &Act, scopes: BTreeSet<Scope>, basis: &Canon, votes: &Canon, at: i64) -> Admission {
     let judged = |scope: Scope| {
         let rule = basis.ratification_for_at(Some(&scope), act.ts_unix);
         let asked = crate::decision::asked(act, Some(&scope), act.ts_unix);
-        let verdict = evidence.ratify_under(rule, &asked, at);
+        let verdict = votes.ratify_under(rule, &asked, at);
         Requirement { scope, verdict }
     };
     let requirements: Vec<_> = scopes.into_iter().map(judged).collect();
@@ -144,9 +137,8 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
     {
         return Err("new evidence changes the basis's constitution or electorate; establish a fresh basis first".into());
     }
-    let phase = |c: &canon_core::Commitment| core::mem::discriminant(c.status());
-    let moved =
-        |c: &canon_core::Commitment| evidence.get(c.id()).is_some_and(|e| phase(c) != phase(e));
+    let phase = |c: &Commitment| core::mem::discriminant(c.status());
+    let moved = |c: &Commitment| evidence.get(c.id()).is_some_and(|e| phase(c) != phase(e));
     let changes_phase = established.commitments().iter().any(moved);
     let mut admitted = basis.acts().to_vec();
     let mut admissions = Vec::new();
@@ -178,7 +170,7 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
         return Err("an admitted request was rejected by canon's native fold; this needs a lower projection seam".into());
     }
     let mut state = serde_json::to_value(&projected).map_err(|e| e.to_string())?;
-    let entry = |c: &canon_core::Commitment| {
+    let entry = |c: &Commitment| {
         let scope = projected.scope_of(c.id());
         json!({"id": c.id(), "text": c.text(), "status": c.status(), "actor": c.actor(), "scope": scope})
     };
