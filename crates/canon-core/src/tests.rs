@@ -2727,6 +2727,61 @@ fn renewing_your_own_standing_is_not_turnover_and_neither_is_a_lapse_nobody_fill
 }
 
 #[test]
+fn the_moment_a_second_vote_opens_is_the_one_its_count_starts_from() {
+    use crate::ratify::Between;
+    let kitchen = Scope::new("house.kitchen");
+    let mut acts = vec![
+        grant("human:sam", "house", None, 10),
+        grant("human:dana", "house.kitchen", Some(1_000), 20),
+        grant("human:sam", "house.kitchen", None, 20),
+    ];
+    acts.push(ratification_at(
+        "twice:turnover:standing",
+        "house.kitchen",
+        30,
+        "human:dana",
+    ));
+    let pan = assert_at("Wash your own pan.", 100, "human:theo");
+    acts.push(scoped_at(&pan.id, "house.kitchen", 100));
+    acts.push(pan.clone());
+    acts.push(approve_at(&pan.id, 200, "human:dana"));
+    // A renewal, a lapse, a return and an agent are nobody new to the vote.
+    acts.push(grant("human:sam", "house.kitchen", None, 500));
+    acts.push(grant("human:dana", "house.kitchen", None, 1_200));
+    acts.push(grant("agent:scribe", "house.kitchen", None, 1_250));
+    let opens = |acts: &[Act], at| {
+        let canon = Log::from_acts(acts.to_vec()).derive_at(at);
+        canon.second_vote_opens(&Between::Turnover, kitchen.as_ref(), 200)
+    };
+    assert_eq!(opens(&acts, 1_400), None);
+    acts.push(grant("human:theo", "house.kitchen", None, 1_500));
+    assert_eq!(opens(&acts, 1_700), Some(1_500));
+    // A yes at the moment it opens is too early; the one after carries it.
+    acts.push(approve_at(&pan.id, 1_500, "human:sam"));
+    let canon = Log::from_acts(acts.clone()).derive_at(1_700);
+    let v = canon.ratify(canon.get(&pan.id).unwrap(), 1_700);
+    assert!(
+        matches!(v, crate::ratify::Verdict::Proposed { .. }),
+        "{v:?}"
+    );
+    acts.push(approve_at(&pan.id, 1_501, "human:sam"));
+    let canon = Log::from_acts(acts).derive_at(1_700);
+    let v = canon.ratify(canon.get(&pan.id).unwrap(), 1_700);
+    assert!(
+        matches!(v, crate::ratify::Verdict::Ratified { since: 1_501, .. }),
+        "{v:?}"
+    );
+
+    // By days: the week after the first vote carried, whoever holds what.
+    let week = Between::Days { days: 7 };
+    let canon = Log::from_acts(governed_house()).derive_at(0);
+    assert_eq!(
+        canon.second_vote_opens(&week, kitchen.as_ref(), 100),
+        Some(100 + 7 * DAY)
+    );
+}
+
+#[test]
 fn twice_by_days_counts_only_approvals_written_after_the_boundary_and_no_implicit_one() {
     let mut acts = governed_house();
     acts.push(ratification_at(

@@ -97,6 +97,13 @@ renames that heading to the version, and its section becomes the release notes
   member cannot take the group back out of the reader by the older reading;
   any later change to the room is the institution reader's to decide. This is
   what a library like eudoxia had stitched together itself.
+- `Canon::second_vote_opens(gap, scope, first)`: when the counted (second)
+  vote of a `twice` rule opens for a proposal in `scope` whose first vote
+  carried at `first`: the named number of days after it, or the first grant
+  to a person who did not hold `scope` then (`None` while nobody new is
+  granted it). It is the moment `ratify_under` counts the second vote from,
+  so a reader that shows when a second vote opened no longer keeps its own
+  copy of the rule.
 
 ### Changed
 

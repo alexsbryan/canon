@@ -1068,6 +1068,15 @@ impl Canon {
         }
     }
 
+    /// When the counted (second) vote of a `twice` rule opens for a proposal
+    /// in `scope` whose first vote carried `at`: `days` after it, or at the
+    /// first grant to a person who did not hold `scope` then, which can be
+    /// later than this canon's clock. `None` while nobody new is granted it.
+    /// The moment [`Self::ratify_under`] counts the second vote from.
+    pub fn second_vote_opens(&self, gap: &Between, scope: Option<&Scope>, at: i64) -> Option<i64> {
+        Count(self, Own(self)).opens(gap, scope, at).map(|o| o.0)
+    }
+
     /// Where a proposal stands under the ratification rule its scope had
     /// when it was written.
     ///
@@ -1642,6 +1651,14 @@ impl<'a, E: Electorate> Count<'a, E> {
         }
     }
 
+    /// [`Canon::second_vote_opens`], with who joined to open it.
+    fn opens(&self, gap: &Between, s: Option<&Scope>, t1: i64) -> Option<(i64, Option<String>)> {
+        match gap {
+            Between::Days { days } => Some((t1 + i64::from(*days) * DAY, None)),
+            Between::Turnover => self.1.turnover_after(s, t1).map(|(b, who)| (b, Some(who))),
+        }
+    }
+
     fn judge_twice(&self, each: &Ratify, between: &Between, p: &Proposal, now: i64) -> Verdict {
         // First vote: everything said, and the proposer's own act counts.
         let first = self.as_it_stood(p, None, true, |t| self.judge_once(each, p, t, p.at, now));
@@ -1658,13 +1675,6 @@ impl<'a, E: Electorate> Count<'a, E> {
         }
         // The gap. Nothing said before it counts toward the second vote,
         // and an objection anywhere after the first vote still refuses.
-        let boundary = match between {
-            Between::Days { days } => Some((t1 + i64::from(*days) * DAY, None)),
-            Between::Turnover => self
-                .1
-                .turnover_after(p.scope, t1)
-                .map(|(b, who)| (b, Some(who))),
-        };
         let objected = self.as_it_stood(p, Some(t1), false, |t| Outcome {
             completed: None,
             refused: t.refusal(),
@@ -1673,7 +1683,7 @@ impl<'a, E: Electorate> Count<'a, E> {
         if let Some((at, by, why)) = objected.refused {
             return Verdict::Refused { at, by, why };
         }
-        let Some((b, joined)) = boundary else {
+        let Some((b, joined)) = self.opens(between, p.scope, t1) else {
             return Verdict::Proposed {
                 needs: format!(
                     "someone not in charge of {} on {} to be put in charge, then a second approval",
