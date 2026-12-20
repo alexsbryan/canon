@@ -224,7 +224,7 @@ fn an_act_that_took_while_open_says_so() {
     assert!(out.contains("in force — "), "{out}");
     assert!(
         out.contains("nobody was in charge of house before this was written; it was open")
-            || out.contains("holds house"),
+            || out.contains("sam is in charge of house"),
         "{out}"
     );
 }
