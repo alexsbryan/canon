@@ -9,6 +9,21 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Before you upgrade
 
+- The optional institution reader (`canon-institution`, `interpret` and
+  `--arrangements`) lets a group take back a role it gave, by the room's own
+  procedure. A change that would end someone's standing, such as a
+  withdrawal of their grant or an undo of it, is decided in each room it
+  touches by the people who would hold that room without that standing.
+  Before, the holder alone was a narrow room's electorate: a majority's
+  withdrawal of Kim's `house.operator` waited for Kim's own yes, and only
+  her step-down or its horizon ended it. Now the house's majority carries
+  it, Kim's no counting as one member's. Stepping down yourself is still
+  yours alone. Someone's standing in their own room (a scope named for
+  them, `human:kim`) is never taken by anyone else: that request is refused
+  as unsupported, as is one touching a room nobody but those it removes
+  holds. A record with no withdrawal or undo of someone else's grant reads
+  as before; every record we could check reads as before. canon's own
+  reading (`canon` and canon-core's fold) is unchanged.
 - A person who takes more than one position on a proposal now counts once,
   by their latest word while the proposal is still open. A second no is not
   a second objection; a no takes back their earlier yes, and the proposer's

@@ -36,7 +36,10 @@ log. Every omitted request remains named in the output with its requirements.
 ## Deliberate limits
 
 This is one admission round over a fixed basis, not a general chronological
-institution interpreter. The electorate and procedures are fixed by that basis.
+institution interpreter. The electorate and procedures are fixed by that basis,
+so a withdrawal here is still put to the room's holders as the basis has them,
+the withdrawn holder included; temporal v2 leaves the standing a change ends
+out of who decides it.
 It does not claim historical effect times for changes approved later, or
 resolve interdependent changes inside a round. Its projection is a current
 snapshot, explicitly labelled with this limitation. A new request must not

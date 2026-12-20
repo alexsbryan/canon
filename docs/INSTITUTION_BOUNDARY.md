@@ -237,7 +237,10 @@ A later authority restoration cannot backdate a decision previously observed
 to be unpassable.
 
 Cancelling one's own pending motion and resigning one's own seat are explicit
-v2 policies. Undoing an institutional transfer requires both affected domains.
+v2 policies. Standing a change would end never decides it: a withdrawal or undo
+of someone's grant is decided in each affected room by those who would hold the
+room without it, under that room's procedure; nobody else ends a person's
+standing in their own room. Undoing an institutional transfer requires both affected domains.
 Same-time cancellation of a still-pending motion is processed before its
 same-time adoption. Transfers do not automatically reroute already-filed
 motions; their filing jurisdictions and procedures remain explicit in their

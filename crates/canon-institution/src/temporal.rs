@@ -6,8 +6,8 @@ use alloc::{
     vec::Vec,
 };
 use canon_core::{
-    Act, ActId, ActKind as K, AdoptedRatify, Between, Commitment, Effect, Log, Projection, Ratify,
-    Scope, Status, Verdict,
+    ratify::personal_owner, Act, ActId, ActKind as K, AdoptedRatify, Between, Commitment, Effect,
+    Grant, Log, Projection, Ratify, Scope, Status, Verdict,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -93,6 +93,8 @@ struct Motion<'a> {
     ready_after: i64,
     rules: Vec<(Option<Scope>, Ratify)>,
     context: Vec<Effect>,
+    /// Every grant of the standing it would end, by holder and room: left out of who decides it (see `motion`).
+    ended: Vec<Grant>,
     decision: Decision,
     /// The evidence last read, and how many effects there were then.
     seen: Option<(usize, Projection)>,
@@ -185,7 +187,7 @@ fn cancellation<'a>(log: &'a Log, a: &Act, effects: &[Effect]) -> Vec<&'a Act> {
 }
 
 fn motion<'a>(
-    log: &'a Log,
+    (log, ids): (&'a Log, &Ids),
     (a, filed): (&'a Act, i64),
     effects: &[Effect],
     at: i64,
@@ -197,6 +199,7 @@ fn motion<'a>(
         ready_after: at,
         rules: rules.clone().unwrap_or_default(),
         context: effects.to_vec(),
+        ended: Vec::new(),
         seen: None,
         decision: Decision {
             source: a.id.clone(),
@@ -235,18 +238,38 @@ fn motion<'a>(
             scopes.insert(before.scope_of(&b.id).cloned().or(born));
         }
     }
+    // Standing the change would end never decides it: each room is put to those who'd hold it without that
+    // standing, so a group takes back a role it gave by its own procedure. A person's own room stays theirs.
+    // Every grant of that holder in that room is left out, so a re-grant's older one with it.
+    let kept = |g: &Grant| (after.grants().iter()).any(|h| h.act == g.act && h.held_at(at));
+    let gone = |g: &Grant| !personal && g.held_at(at) && !kept(g);
+    let who = |g: &Grant| (g.actor.clone(), g.scope.clone());
+    let pair = |g: &&Grant| before.grants().iter().any(|e| gone(e) && who(e) == who(g));
+    let mut m = placed(Ok(Vec::new()));
+    m.ended = before.grants().iter().filter(pair).cloned().collect();
+    if (m.ended.iter()).any(|g| personal_owner(&g.scope) == Some(g.actor.as_str())) {
+        return refused("a person's own room is theirs: only they can step down from it");
+    }
+    // A room's procedure never reads a grant, so it is read from who holds it without that standing too.
+    let before = if m.ended.is_empty() {
+        before
+    } else {
+        context(log, ids, &m, effects, at)?
+    };
     let unheld = |s: &Option<Scope>| s.is_none() || before.holders_at(s.as_ref(), at).is_empty();
-    if scopes.iter().any(unheld) {
+    if scopes.iter().any(unheld) && m.ended.is_empty() {
         return refused("jurisdiction has no established electorate; supply initial arrangements");
+    } else if scopes.iter().any(unheld) {
+        return refused("only those it would remove hold a room it changes: they can step down");
     }
     let rule = |s: Option<Scope>| {
         let rule = before.procedure_at(s.as_ref(), filed).cloned();
         (s, rule.unwrap_or(Ratify::Standing))
     };
-    let mut placed = placed(Ok(scopes.into_iter().map(rule).collect()));
+    m.rules = scopes.into_iter().map(rule).collect();
     // Its evidence until anything more is admitted is what it was placed against.
-    placed.seen = Some((effects.len(), before));
-    Ok(placed)
+    m.seen = Some((effects.len(), before));
+    Ok(m)
 }
 
 /// When a consent wait under `rule` ends for a proposal made at `from`; for `twice`, each wait, the second counted
@@ -284,6 +307,7 @@ fn context(log: &Log, ids: &Ids, m: &Motion, effects: &[Effect], at: i64) -> Rea
             selected.push(e.clone());
         }
     }
+    selected.retain(|e| !m.ended.iter().any(|g| g.act == e.source));
     view(log, &selected, at)
 }
 
@@ -409,7 +433,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         effects.extend(applied.iter().map(|&&(_, a, _)| effect(&a.id, at)));
         let before = effects.clone();
         for &&(_, a, _) in &asked {
-            motions.push(motion(log, (a, placed(a)), &before, at)?);
+            motions.push(motion((log, &ids), (a, placed(a)), &before, at)?);
         }
         // A still-pending proposal may be withdrawn before same-time assent
         // makes it a rule. Previously settled rules are never reopened here.

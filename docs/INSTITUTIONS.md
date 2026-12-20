@@ -160,7 +160,11 @@ the normal installer installs `canon`.
 
 The preview handles explicitly named rooms where people already hold seats.
 When a change affects several rooms, every required room's
-procedure must pass. Changes to the decision procedure use the old procedure;
+procedure must pass. A group can take back a role it gave: a withdrawal of
+someone's seat is decided by the people who would hold that room without
+it, under the room's procedure, so the holder's no counts as one member's.
+Anyone can step down from a seat on their own, and a room named for a
+person stays theirs. Changes to the decision procedure use the old procedure;
 already-filed requests keep their original requirements. The
 [technical guide](../crates/canon-institution/README.md) describes the supported
 profile and its limits, including transfers and unsupported changes.

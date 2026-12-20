@@ -1,4 +1,5 @@
 use super::*;
+use crate::AdmissionState as State;
 use canon_core::{ActKind, Governs, Pull};
 const A: &str = "human:ada";
 const B: &str = "human:ben";
@@ -1072,4 +1073,133 @@ fn timing_of_one_reading_by_rules_and_votes() {
         };
         std::println!("{n:>5} rules, {shape:<17}: {took:?}");
     }
+}
+
+// A club of Ada, Ben and Kim deciding by majority, and Kim's other rooms; who holds what is stated at the start.
+const K: &str = "human:kim";
+fn hold(who: &str, room: &str) -> Act {
+    let scope = Scope::new(room).unwrap();
+    let kind = ActKind::Grant {
+        holder: who.into(),
+        scope,
+        horizon: None,
+        rationale: String::new(),
+    };
+    act(kind, 1, "human:founder")
+}
+fn take(holder: &str, room: &str, at: i64, by: &str) -> Act {
+    let scope = Scope::new(room).unwrap();
+    let kind = ActKind::Withdraw {
+        holder: holder.into(),
+        scope,
+        rationale: "Time for someone else".into(),
+    };
+    act(kind, at, by)
+}
+fn object(id: &ActId, who: &str, at: i64) -> Act {
+    let kind = ActKind::Position {
+        about: id.to_string(),
+        citing: None,
+        pull: Pull::Against,
+        because: "I'm keeping it".into(),
+    };
+    act(kind, at, who)
+}
+fn club_with(rooms: &[Act], later: Vec<Act>, at: i64) -> Institution {
+    let mut stated = vec![hold(K, "club")];
+    stated.extend_from_slice(rooms);
+    let (mut acts, roots) = majority_club(&stated);
+    acts.extend(later);
+    interpret(&Log::from_acts(acts), &roots, at).unwrap()
+}
+fn holds(read: &Institution, who: &str, room: &str) -> bool {
+    let live = |g: &&Grant| g.actor == who && g.scope.as_str() == room && g.held_at(read.at);
+    read.projection().grants().iter().any(|g| live(&g))
+}
+
+/// Plant: `ended` naming nothing, so Kim alone is the room's electorate and her no refuses it.
+#[test]
+fn the_club_takes_back_a_role_it_gave_by_its_own_procedure_over_its_holders_no() {
+    let operator = [hold(K, "club.operator")];
+    let back = take(K, "club.operator", 10, B);
+    let said = vec![back.clone(), object(&back.id, K, 11), vote(&back.id, A, 12)];
+    let waiting = club_with(&operator, said.clone(), 11);
+    assert_eq!(receipt(&waiting, &back.id).status(), State::Proposed);
+    let read = club_with(&operator, said, 20);
+    assert_eq!(receipt(&read, &back.id).effective_at(), Some(12));
+    assert!(!holds(&read, K, "club.operator"));
+    assert!(holds(&read, K, "club"), "only the role is taken back");
+}
+
+/// Plant: the check that someone besides those it removes holds each room taken out; the outsider's withdrawal of
+/// Kim's room nobody else holds then passes as open.
+#[test]
+fn an_outsider_takes_no_role_and_no_one_takes_a_room_only_its_holder_holds() {
+    let rooms = [hold(K, "club.operator"), hold(K, "ops")];
+    let role = take(K, "club.operator", 10, "human:zed");
+    let only = take(K, "ops", 10, "human:zed");
+    let yes = vote(&role.id, "human:zed", 11);
+    let read = club_with(&rooms, vec![role.clone(), only.clone(), yes], 20);
+    assert_eq!(receipt(&read, &role.id).status(), State::Proposed);
+    assert!(receipt(&read, &only.id).unsupported().is_some());
+    assert!(holds(&read, K, "club.operator") && holds(&read, K, "ops"));
+}
+
+/// Plant: the refusal of a change that ends someone's standing in their own room; Ada, who also holds it, then
+/// carries Ben's withdrawal of it alone.
+#[test]
+fn a_persons_own_room_stays_theirs_and_they_can_step_down_from_it() {
+    let own = [hold(K, K), hold(A, K)];
+    let back = take(K, K, 10, B);
+    let read = club_with(&own, vec![back.clone(), vote(&back.id, A, 11)], 20);
+    assert_eq!(receipt(&read, &back.id).status(), State::Refused);
+    assert!(holds(&read, K, K));
+    let down = take(K, K, 30, K);
+    let read = club_with(&own, vec![back, down.clone()], 40);
+    assert_eq!(receipt(&read, &down.id).effective_at(), Some(30));
+    assert!(!holds(&read, K, K));
+}
+
+/// Plant: `ended` naming nothing; the operator room's electorate is then Kim and Lee, and Kim's no refuses it.
+#[test]
+fn taking_back_a_wider_room_asks_each_covered_room_without_its_holder() {
+    let rooms = [hold(K, "club.operator"), hold("human:lee", "club.operator")];
+    let back = take(K, "club", 10, B);
+    let mut said = vec![back.clone(), object(&back.id, K, 11), vote(&back.id, A, 12)];
+    let waiting = club_with(&rooms, said.clone(), 15);
+    let asked: Vec<_> = (receipt(&waiting, &back.id).requirements.iter())
+        .map(|r| (r.scope.as_ref().unwrap().as_str(), &r.verdict))
+        .collect();
+    assert!(matches!(
+        asked[..],
+        [
+            ("club", Verdict::Ratified { .. }),
+            ("club.operator", Verdict::Proposed { .. })
+        ]
+    ));
+    said.push(vote(&back.id, "human:lee", 16));
+    let read = club_with(&rooms, said, 20);
+    assert_eq!(receipt(&read, &back.id).effective_at(), Some(16));
+    assert!(!holds(&read, K, "club") && !holds(&read, K, "club.operator"));
+}
+
+/// Plant: only the grant that is live left out; Kim's older grant, closed by her re-grant, then reads as live and she
+/// alone decides.
+#[test]
+fn a_role_given_again_is_taken_back_whole() {
+    let again = act(
+        ActKind::Grant {
+            holder: K.into(),
+            scope: Scope::new("club.operator").unwrap(),
+            horizon: Some(1_000),
+            rationale: "Another term".into(),
+        },
+        5,
+        "human:founder",
+    );
+    let back = take(K, "club.operator", 10, B);
+    let said = vec![back.clone(), object(&back.id, K, 11), vote(&back.id, A, 12)];
+    let read = club_with(&[hold(K, "club.operator"), again], said, 20);
+    assert_eq!(receipt(&read, &back.id).effective_at(), Some(12));
+    assert!(!holds(&read, K, "club.operator"));
 }
