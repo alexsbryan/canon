@@ -629,20 +629,13 @@ impl Canon {
     /// and neither has to know about the other.
     pub fn policy_for(&self, scope: Option<&crate::scope::Scope>) -> &crate::policy::Rule {
         static SHIPPED: crate::policy::Rule = crate::policy::Rule::Default;
+        let depth = |p: &Adopted| p.scope.as_ref().map_or(0, crate::scope::Scope::depth);
+        let covers =
+            |p: &&Adopted| (p.scope.as_ref()).is_none_or(|s| scope.is_some_and(|t| s.covers(t)));
+        // Strictly deeper replaces, so among equals the first written stays.
         let mut best: Option<&Adopted> = None;
-        for p in &self.policies {
-            let applies = match (&p.scope, scope) {
-                (None, _) => true,
-                (Some(s), Some(target)) => s.covers(target),
-                (Some(_), None) => false,
-            };
-            if !applies {
-                continue;
-            }
-            let depth = p.scope.as_ref().map_or(0, crate::scope::Scope::depth);
-            let beats =
-                best.is_none_or(|b| depth > b.scope.as_ref().map_or(0, crate::scope::Scope::depth));
-            if beats {
+        for p in self.policies.iter().filter(covers) {
+            if best.is_none_or(|b| depth(p) > depth(b)) {
                 best = Some(p);
             }
         }
@@ -1552,20 +1545,16 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
         let waits = canon.governs_at(p.scope, p.at) == crate::ratify::Governs::All
             && under != crate::ratify::Ratify::Standing;
         if !waits {
-            let at = pol.at;
-            in_force.push((i, at, pol));
+            in_force.push((i, pol.at, pol));
             continue;
         }
         let verdict = canon.ratify_under(&under, &p, now);
-        match verdict {
-            crate::ratify::Verdict::Ratified { since, .. } => {
-                pol.verdict = Some(verdict);
-                in_force.push((i, since, pol));
-            }
-            _ => {
-                pol.verdict = Some(verdict);
-                canon.pending_policies.push(pol);
-            }
+        if let crate::ratify::Verdict::Ratified { since, .. } = verdict {
+            pol.verdict = Some(verdict);
+            in_force.push((i, since, pol));
+        } else {
+            pol.verdict = Some(verdict);
+            canon.pending_policies.push(pol);
         }
     }
     let mut winners: Vec<(usize, i64, Adopted)> = Vec::new();
@@ -1597,8 +1586,7 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
         if !matches!(c.status, Status::Active) {
             continue;
         }
-        let verdict = canon.ratify(c, now);
-        match verdict {
+        let status = match canon.ratify(c, now) {
             crate::ratify::Verdict::Ratified { .. } => {
                 if let Some(ActKind::Supersede { old, .. }) = supersedes.get(id).map(|a| &a.kind) {
                     for o in old {
@@ -1609,17 +1597,13 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
                         }
                     }
                 }
+                continue;
             }
-            crate::ratify::Verdict::Proposed { needs } => {
-                if let Some(c) = by_id.get_mut(id) {
-                    c.status = Status::Proposed { needs };
-                }
-            }
-            crate::ratify::Verdict::Refused { at, by, why } => {
-                if let Some(c) = by_id.get_mut(id) {
-                    c.status = Status::Refused { at, by, why };
-                }
-            }
+            crate::ratify::Verdict::Proposed { needs } => Status::Proposed { needs },
+            crate::ratify::Verdict::Refused { at, by, why } => Status::Refused { at, by, why },
+        };
+        if let Some(c) = by_id.get_mut(id) {
+            c.status = status;
         }
     }
 
