@@ -753,13 +753,9 @@ struct Tally<'a> {
 }
 
 impl<'a> Tally<'a> {
-    fn first_objection(&self) -> Option<(i64, Person<'a>, &'a str)> {
-        self.objections.first().copied()
-    }
-
     /// The first objection, as the refusal it is.
     fn refusal(&self) -> Option<(i64, String, String)> {
-        let (at, by, why) = self.first_objection()?;
+        let (at, by, why) = self.objections.first().copied()?;
         Some((at, by.to_string(), why.to_string()))
     }
 
