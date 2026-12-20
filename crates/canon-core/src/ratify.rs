@@ -305,10 +305,8 @@ impl Bar {
     /// `60%`, `2/3`, `>50%`, `>1/2`: the part after `share:`.
     fn parse(raw: &str) -> Result<Self, NotARule> {
         let raw = raw.trim();
-        let (more_than, amount) = match raw.strip_prefix('>') {
-            Some(rest) => (true, rest.trim()),
-            None => (false, raw),
-        };
+        let (more_than, amount) =
+            (raw.strip_prefix('>')).map_or((false, raw), |rest| (true, rest.trim()));
         let whole = |s: &str| s.trim().parse::<u32>().map_err(|_| NotARule::Share);
         let (numerator, denominator) = match amount.strip_suffix('%') {
             Some(percent) => (whole(percent)?, 100),
@@ -545,16 +543,12 @@ impl core::str::FromStr for Ratify {
             let (gap, inner) = rest.split_once(':').ok_or(Unknown)?;
             let between = match gap.trim() {
                 "turnover" => Between::Turnover,
-                d => {
-                    let days: u32 = d
-                        .strip_suffix('d')
+                d => Between::Days {
+                    days: (d.strip_suffix('d'))
                         .and_then(|d| d.parse().ok())
-                        .ok_or(Unknown)?;
-                    if days == 0 {
-                        return Err(Unknown);
-                    }
-                    Between::Days { days }
-                }
+                        .filter(|&days| days != 0)
+                        .ok_or(Unknown)?,
+                },
             };
             let each: Self = inner.parse()?;
             // Twice over twice reads as nothing a person could explain.
@@ -615,11 +609,9 @@ impl Personal {
     /// scopes, read off the ratified canon-wide rules in the order they took
     /// effect — the same order [`Canon::adopted_at`] resolves.
     pub(crate) fn from_ratified(declared: bool, ratifications: &[AdoptedRatify]) -> Self {
-        let mut wide: Vec<(i64, i64, bool, &ActId)> = ratifications
-            .iter()
-            .filter(|r| r.scope.is_none())
+        let mut wide: Vec<(i64, i64, bool, &ActId)> = (ratifications.iter())
             .filter_map(|r| match r.verdict {
-                Verdict::Ratified { since, .. } => {
+                Verdict::Ratified { since, .. } if r.scope.is_none() => {
                     Some((since, r.at, r.personal == Some(true), &r.act))
                 }
                 _ => None,
@@ -628,14 +620,9 @@ impl Personal {
         wide.sort_by_key(|(since, at, _, _)| (*since, *at));
         let mut on: Vec<(i64, Option<i64>, ActId)> = Vec::new();
         for (since, _, honoured, act) in wide {
-            let open = on.last().is_some_and(|(_, until, _)| until.is_none());
-            match (open, honoured) {
-                (false, true) => on.push((since, None, act.clone())),
-                (true, false) => {
-                    if let Some(last) = on.last_mut() {
-                        last.1 = Some(since);
-                    }
-                }
+            match on.last_mut().filter(|(_, until, _)| until.is_none()) {
+                Some(open) if !honoured => open.1 = Some(since),
+                None if honoured => on.push((since, None, act.clone())),
                 _ => {}
             }
         }
@@ -966,17 +953,10 @@ impl Canon {
                 Seat::Lacking
             };
         }
-        let prior: Vec<&crate::scope::Grant> = self
-            .grants
-            .iter()
+        let prior: Vec<&crate::scope::Grant> = (self.grants.iter())
             .filter(|g| g.granted_at < at && g.held_at(at) && self.counts(g, scope, at))
             .collect();
-        if self
-            .grants
-            .iter()
-            .filter(|g| self.counts(g, None, at))
-            .all(|g| g.granted_at >= at)
-        {
+        if !(self.grants.iter()).any(|g| g.granted_at < at && self.counts(g, None, at)) {
             return Seat::Open;
         }
         // The whole canon: anyone holding a top-level scope, or anyone at
@@ -1004,9 +984,7 @@ impl Canon {
     /// Public because they are also whom a check that answers "ask" names:
     /// the people a rule would go to are the people to ask about an action.
     pub fn holders_at(&self, scope: Option<&Scope>, at: i64) -> BTreeSet<&str> {
-        let covering: Vec<&crate::scope::Grant> = self
-            .grants
-            .iter()
+        let covering: Vec<&crate::scope::Grant> = (self.grants.iter())
             .filter(|g| {
                 g.held_at(at)
                     && scope.is_none_or(|s| g.scope.covers(s))
@@ -1028,11 +1006,7 @@ impl Canon {
     /// anyone holds, which is who [`Canon::holders_at`] counts for an
     /// unscoped proposal. The canon has no scope of its own to grant.
     pub fn canon_scopes(&self, at: i64) -> Vec<&Scope> {
-        let held = || {
-            self.grants
-                .iter()
-                .filter(|g| g.held_at(at) && self.counts(g, None, at))
-        };
+        let held = || (self.grants.iter()).filter(|g| g.held_at(at) && self.counts(g, None, at));
         let Some(level) = held().map(|g| g.scope.depth()).min() else {
             return Vec::new();
         };
@@ -1220,9 +1194,7 @@ impl Electorate for Own<'_> {
     /// scope at `t1` holds it, and who that was.
     fn turnover_after(&self, scope: Option<&Scope>, t1: i64) -> Option<(i64, String)> {
         let then = self.0.holders_at(scope, t1);
-        self.0
-            .grants
-            .iter()
+        (self.0.grants.iter())
             .filter(|g| {
                 g.granted_at > t1
                     && is_human(&g.actor)
@@ -1247,9 +1219,7 @@ impl Electorate for Own<'_> {
         from: i64,
         now: i64,
     ) -> Option<i64> {
-        let mut moments: Vec<i64> = (self.0)
-            .grants
-            .iter()
+        let mut moments: Vec<i64> = (self.0.grants.iter())
             .flat_map(|g| {
                 [
                     Some(g.granted_at),
@@ -1257,13 +1227,7 @@ impl Electorate for Own<'_> {
                     g.horizon.map(|h| h.saturating_add(1)),
                 ]
             })
-            .chain(
-                self.0
-                    .personal
-                    .on
-                    .iter()
-                    .flat_map(|(since, until, _)| [Some(*since), *until]),
-            )
+            .chain((self.0.personal.on.iter()).flat_map(|(since, until, _)| [Some(*since), *until]))
             .flatten()
             .filter(|at| *at > from && *at <= now)
             .collect();
@@ -1416,23 +1380,17 @@ impl<'a, E: Electorate> Count<'a, E> {
                 let refused = (t.objections.iter())
                     .find(|(_, by, _)| named(by.actor()))
                     .map(|(at, by, why)| (*at, by.to_string(), why.to_string()));
-                let missing: Vec<&str> = holders
-                    .iter()
-                    .map(String::as_str)
+                let missing: Vec<&str> = (holders.iter().map(String::as_str))
                     .filter(|h| !t.approved.iter().any(|(who, _)| who.actor() == *h))
                     .collect();
-                let completed = if missing.is_empty() {
-                    let done = t
-                        .approved
-                        .iter()
+                let completed = missing.is_empty().then(|| {
+                    let done = (t.approved.iter())
                         .filter(|(who, _)| named(who.actor()))
                         .map(|(_, at)| *at)
                         .max()
                         .unwrap_or(from);
-                    Some((done, format!("approved jointly by {}", holders.join(", "))))
-                } else {
-                    None
-                };
+                    (done, format!("approved jointly by {}", holders.join(", ")))
+                });
                 Outcome {
                     completed,
                     refused,
@@ -1469,13 +1427,9 @@ impl<'a, E: Electorate> Count<'a, E> {
             }
             Ratify::Consent { days } => {
                 let due = from + i64::from(*days) * DAY;
+                let how = format!("{days} day(s) passed with no objection from anyone in charge");
                 Outcome {
-                    completed: (now >= due).then(|| {
-                        (
-                            due,
-                            format!("{days} day(s) passed with no objection from anyone in charge"),
-                        )
-                    }),
+                    completed: (now >= due).then_some((due, how)),
                     refused: t.refusal(),
                     needs: format!(
                         "no objection from anyone in charge before {}",
@@ -1528,9 +1482,7 @@ impl<'a, E: Electorate> Count<'a, E> {
             };
         }
         let needed = bar.needed(n);
-        let approved: Vec<(Person, i64)> = t
-            .approved
-            .iter()
+        let approved: Vec<(Person, i64)> = (t.approved.iter())
             .filter(|(who, _)| voters.contains(who.actor()))
             .copied()
             .collect();
@@ -1552,18 +1504,14 @@ impl<'a, E: Electorate> Count<'a, E> {
         let mut lost: Vec<(i64, &str, Option<&str>)> = Vec::new();
         for &voter in &voters {
             let said = if all {
-                t.objections
-                    .iter()
+                (t.objections.iter())
                     .find(|(_, by, _)| by.actor() == voter)
                     .map(|(at, _, why)| (*at, Some(*why)))
             } else {
-                t.against
-                    .iter()
+                (t.against.iter())
                     .find(|(_, by)| by.actor() == voter)
                     .map(|(at, by)| {
-                        let why = t
-                            .objections
-                            .iter()
+                        let why = (t.objections.iter())
                             .find(|(o, b, _)| o == at && b == by)
                             .map(|(_, _, why)| *why);
                         (*at, why)
@@ -1581,9 +1529,7 @@ impl<'a, E: Electorate> Count<'a, E> {
             }
         }
         lost.sort();
-        let refused = lost
-            .iter()
-            .enumerate()
+        let refused = (lost.iter().enumerate())
             .find(|(i, _)| n - (i + 1) < needed)
             .map(|(_, &(at, voter, why))| {
                 if all {
@@ -1647,8 +1593,7 @@ impl<'a, E: Electorate> Count<'a, E> {
             let count = needed.saturating_sub(approved.len());
             if missing.is_empty() {
                 format!(
-                    "{} more approval(s) from the {n} people in charge of {here} when it was proposed",
-                    count
+                    "{count} more approval(s) from the {n} people in charge of {here} when it was proposed"
                 )
             } else {
                 // Three names is enough to chase; thirty is a list, not a
@@ -1663,9 +1608,8 @@ impl<'a, E: Electorate> Count<'a, E> {
                     format!("any of {names}")
                 };
                 format!(
-                    "{} more approval(s) from {who} — of the {n} people in charge of {here} when it \
-                     was proposed",
-                    count
+                    "{count} more approval(s) from {who} — of the {n} people in charge of {here} when \
+                     it was proposed"
                 )
             }
         };
