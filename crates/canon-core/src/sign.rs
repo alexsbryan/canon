@@ -82,7 +82,7 @@ pub fn canonical(act: &Act) -> String {
 /// The full SHA-256 of an act's canonical bytes, in hex. What `refs` and
 /// `prior` pin acts by.
 pub fn digest(act: &Act) -> String {
-    hex(&Sha256::digest(canonical(act).as_bytes()))
+    crate::id::digest_hex(canonical(act).as_bytes())
 }
 
 /// Make `act` ready to sign against `log`: the v3 version it will be written
@@ -96,10 +96,7 @@ pub fn prepare(act: &mut Act, log: &[Act]) -> String {
     act.v = act.v.max(SIGNED_VERSION);
     let by_id: BTreeMap<&ActId, &Act> = log.iter().map(|a| (&a.id, a)).collect();
     let mut named = BTreeSet::new();
-    if let Some(anchor) = log
-        .iter()
-        .min_by(|a, b| (a.ts_unix, &a.id).cmp(&(b.ts_unix, &b.id)))
-    {
+    if let Some(anchor) = log.iter().min_by_key(|a| (a.ts_unix, &a.id)) {
         named.insert(anchor.id.clone());
     }
     let body = serde_json::to_value(&act.kind).expect("an act serializes");
@@ -188,12 +185,7 @@ impl Key {
 
     /// The key as `<type> <base64>`, comment dropped: what a key act records.
     pub fn openssh(&self) -> String {
-        let kind = if self.touch_required() {
-            SK_ED25519
-        } else {
-            ED25519
-        };
-        format!("{kind} {}", base64_encode(&self.blob))
+        format!("{} {}", self.kind(), base64_encode(&self.blob))
     }
 
     fn kind(&self) -> &'static str {
@@ -350,17 +342,12 @@ pub fn verify(acts: &[Act]) -> Verified {
             let ActKind::Key { keys, prior } = &a.kind else {
                 continue;
             };
-            let parsed = keys
-                .iter()
-                .map(|k| Key::parse(k))
-                .collect::<Result<Vec<_>, _>>()
-                .and_then(|ks| {
-                    if ks.is_empty() {
-                        Err("it names no key".into())
-                    } else {
-                        Ok(ks)
-                    }
-                });
+            // An empty list cannot fail to parse, so testing it first gives the same error as after.
+            let parsed: Result<Vec<Key>, String> = if keys.is_empty() {
+                Err("it names no key".into())
+            } else {
+                keys.iter().map(|k| Key::parse(k)).collect()
+            };
             match parsed.and_then(|ks| signed_by(a, &ks).map(|()| ks)) {
                 Ok(ks) => binding.push((a, ks, prior)),
                 Err(e) => broken.push((a.id.clone(), format!("a key act that does not bind: {e}"))),
@@ -496,10 +483,6 @@ pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
     // Leftover bits must be zero padding, and a lone sixth of a byte is not
     // base64 at all.
     (bits < 6 && acc == 0).then_some(out)
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[cfg(test)]

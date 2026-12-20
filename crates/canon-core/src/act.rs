@@ -436,9 +436,7 @@ impl Serialize for ActKind {
             Self::Annotation { kind, body } => {
                 let mut out = serde_json::Map::with_capacity(body.len() + 1);
                 out.insert("op".into(), serde_json::Value::String(kind.clone()));
-                for (k, v) in body {
-                    out.insert(k.clone(), v.clone());
-                }
+                out.extend(body.clone());
                 out.serialize(serializer)
             }
             known => Self::serialize(known, serializer),

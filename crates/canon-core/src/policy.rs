@@ -343,14 +343,11 @@ impl Rule {
                 key,
                 repair,
             } => {
+                let rungs: Vec<&str> = ladder.iter().map(|a| a.as_str()).collect();
                 let mut prose = format!(
                     "{} Repeat decisions about the same thing escalate: {}.",
                     base.prose(),
-                    ladder
-                        .iter()
-                        .map(|a| a.as_str())
-                        .collect::<Vec<_>>()
-                        .join(", then ")
+                    rungs.join(", then ")
                 );
                 // Only a set knob adds a sentence, so an old rule reads as it
                 // always did.

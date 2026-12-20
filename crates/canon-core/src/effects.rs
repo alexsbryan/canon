@@ -217,11 +217,7 @@ pub(crate) fn apply_selected(state: &mut Canon, act: &Act, at: i64) {
             rationale: rationale.clone(),
         }),
         ActKind::DrawSecret { commit, digest } => {
-            if !state
-                .sealed
-                .iter()
-                .any(|s| s.commit == *commit && s.actor == act.actor)
-            {
+            if !(state.sealed.iter()).any(|s| s.commit == *commit && s.actor == act.actor) {
                 state.sealed.push(crate::draw::Sealed {
                     commit: commit.clone(),
                     actor: act.actor.clone(),
@@ -231,11 +227,7 @@ pub(crate) fn apply_selected(state: &mut Canon, act: &Act, at: i64) {
             }
         }
         ActKind::DrawReveal { commit, secret } => {
-            if !state
-                .opened
-                .iter()
-                .any(|s| s.commit == *commit && s.actor == act.actor)
-            {
+            if !(state.opened.iter()).any(|s| s.commit == *commit && s.actor == act.actor) {
                 state.opened.push(crate::draw::Opened {
                     commit: commit.clone(),
                     actor: act.actor.clone(),
@@ -348,11 +340,7 @@ pub(crate) fn liveness<A: core::borrow::Borrow<Act>>(
 ) -> Vec<bool> {
     assert_eq!(acts.len(), admitted_reversals.len());
     let mut reverters: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for (j, act) in acts
-        .iter()
-        .enumerate()
-        .filter(|(j, _)| admitted_reversals[*j])
-    {
+    for (j, act) in (acts.iter().enumerate()).filter(|(j, _)| admitted_reversals[*j]) {
         if let ActKind::Revert { targets, .. } = &act.borrow().kind {
             for target in targets {
                 reverters.entry(target.as_str()).or_default().push(j);

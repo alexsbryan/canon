@@ -152,11 +152,7 @@ impl Projection {
             }
         }
         let mut ordered: Vec<_> = effects.iter().collect();
-        ordered.sort_by(|a, b| {
-            a.effective_at
-                .cmp(&b.effective_at)
-                .then(a.source.cmp(&b.source))
-        });
+        ordered.sort_by(|a, b| (a.effective_at, &a.source).cmp(&(b.effective_at, &b.source)));
         let acts: Vec<_> = ordered.iter().map(|e| sources[&e.source]).collect();
         let admitted = vec![true; acts.len()];
         let live = crate::effects::liveness(&acts, &admitted);

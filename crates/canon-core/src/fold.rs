@@ -604,18 +604,11 @@ impl Canon {
     ///
     /// Lapsed grants are excluded — held standing, not remembered standing.
     pub fn who_decides(&self, scope: &crate::scope::Scope, now: i64) -> Vec<&crate::scope::Grant> {
-        let mut found: Vec<&crate::scope::Grant> = self
-            .grants
-            .iter()
+        let mut found: Vec<&crate::scope::Grant> = (self.grants.iter())
             .filter(|g| g.held_at(now) && g.scope.covers(scope) && self.counts(g, Some(scope), now))
             .collect();
         // Deepest first, then by actor so two runs render identically.
-        found.sort_by(|a, b| {
-            b.scope
-                .depth()
-                .cmp(&a.scope.depth())
-                .then_with(|| a.actor.cmp(&b.actor))
-        });
+        found.sort_by(|a, b| (b.scope.depth(), &a.actor).cmp(&(a.scope.depth(), &b.actor)));
         // One row per PERSON, at the narrowest standing they hold over this.
         // Somebody who holds both `house` and `house.kitchen` is one decider,
         // not two, and listing them twice makes the answer to "who decides
@@ -932,9 +925,7 @@ fn rules_over(canon: &mut Canon, act: &Act, a: &ActId, b: &ActId) -> bool {
         format!(
             "{} ruled on {a} and {b} without standing over {}",
             act.actor,
-            scope
-                .as_ref()
-                .map_or("them".to_string(), ToString::to_string)
+            (scope.as_ref()).map_or("them".to_string(), ToString::to_string)
         )
     })
 }
@@ -1008,10 +999,7 @@ fn governance_before(
     seed: &crate::ratify::Personal,
 ) -> Canon {
     let mut gov = seeded(acts, seed);
-    for act in acts[..i]
-        .iter()
-        .filter(|a| !tombstoned.contains(a.id.as_str()))
-    {
+    for act in (acts[..i].iter()).filter(|a| !tombstoned.contains(a.id.as_str())) {
         match &act.kind {
             ActKind::Grant {
                 holder,

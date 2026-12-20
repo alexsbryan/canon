@@ -80,30 +80,24 @@ impl Log {
             if line.is_empty() {
                 continue;
             }
-            let probe: serde_json::Value =
-                serde_json::from_str(line).map_err(|e| ParseError::Malformed {
-                    line: i + 1,
-                    detail: e.to_string(),
-                })?;
-            match probe.get("v").and_then(|v| v.as_u64()) {
-                Some(v) if v as u32 > FORMAT_VERSION => {
-                    return Err(ParseError::UnknownVersion {
-                        line: i + 1,
-                        found: v as u32,
-                    })
-                }
-                Some(_) => {}
-                None => {
-                    return Err(ParseError::Malformed {
-                        line: i + 1,
-                        detail: "missing `v` (format version)".into(),
-                    })
-                }
-            }
-            let act: Act = serde_json::from_str(line).map_err(|e| ParseError::Malformed {
+            let malformed = |e: serde_json::Error| ParseError::Malformed {
                 line: i + 1,
                 detail: e.to_string(),
-            })?;
+            };
+            let probe: serde_json::Value = serde_json::from_str(line).map_err(malformed)?;
+            let Some(v) = probe.get("v").and_then(|v| v.as_u64()) else {
+                return Err(ParseError::Malformed {
+                    line: i + 1,
+                    detail: "missing `v` (format version)".into(),
+                });
+            };
+            if v as u32 > FORMAT_VERSION {
+                return Err(ParseError::UnknownVersion {
+                    line: i + 1,
+                    found: v as u32,
+                });
+            }
+            let act: Act = serde_json::from_str(line).map_err(malformed)?;
             acts.push(act);
         }
         Ok(Self::from_acts(acts))
