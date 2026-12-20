@@ -36,6 +36,12 @@ renames that heading to the version, and its section becomes the release notes
   own proposal reads as before; every record we could check reads as
   before.
 
+- A position dated before the proposal it is about was written no longer
+  counts toward it, as a yes or as a no, in every count of it: the fold,
+  `ratify_under` and the institution reader alike. Before, a yes or a no
+  whose date preceded the proposal (a clock running behind, or a backdated
+  entry) counted as if said after it. A record with such a position reads
+  differently; none of the records we could check has one.
 - The institution reader admits a person's reversal of their own position
   on a proposal without asking anyone, as canon's fold does, and the
   position then counts toward nothing still pending. Before, the reversal

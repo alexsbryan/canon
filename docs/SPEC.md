@@ -402,7 +402,9 @@ granted level** count; everyone else's are kept and do not count. Positions
 from non-human actors never count, and a non-human actor never ratifies its
 own write by holding standing. A holder is one whose grant covers the scope
 and is held at the time of the position, and who holds it at the deepest
-level anyone does — subsidiarity, applied to authorship.
+level anyone does — subsidiarity, applied to authorship. A position dated
+before the proposal it is about was written answers nothing: it is kept and
+does not count.
 
 Each holder counts once, by their latest counted position: `against`
 takes back their earlier `toward` (the proposer's own write included, where

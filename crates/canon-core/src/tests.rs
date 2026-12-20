@@ -2620,6 +2620,34 @@ fn a_yes_after_a_no_takes_the_no_back() {
 }
 
 #[test]
+fn a_word_dated_before_its_proposal_is_no_answer_to_it() {
+    // A yes from every cook but Ola, and hers dated before the pan was proposed.
+    let (mut acts, pan) = four_cooks("unanimous");
+    for (who, at) in [("dana", 150), ("sam", 150), ("rae", 150), ("ola", 90)] {
+        acts.push(approve_at(&pan, at, &format!("human:{who}")));
+    }
+    let needs = needs_of(&acts, &pan, "an early yes does not carry it");
+    assert!(needs.contains("human:ola"), "{needs}");
+    // Nor does an early no refuse it, and her yes in time carries it.
+    acts.push(object_at(&pan, 95, "human:ola", "before it was written"));
+    acts.push(approve_at(&pan, 160, "human:ola"));
+    assert_eq!(read_of(&acts, &pan), Status::Active);
+
+    // A retraction without standing is no different.
+    let mut acts = governed_house();
+    let rule = assert_at("Recycling out on Sunday night.", 100, "human:sam");
+    let kind = ActKind::Retract {
+        target: rule.id.clone(),
+        rationale: "duplicates the bins rule".into(),
+    };
+    let retract = Act::new(kind, 200, "agent:helper");
+    acts.extend([rule.clone(), retract.clone()]);
+    acts.push(approve_at(&retract.id, 150, "human:sam"));
+    let canon = Log::from_acts(acts).derive_at(1_000);
+    assert_eq!(canon.get(&rule.id).unwrap().status, Status::Active);
+}
+
+#[test]
 fn the_proposers_own_yes_is_taken_back_by_their_later_no() {
     // Dana cooks, so her own write is her approval, until she says no.
     let (mut acts, _) = four_cooks("threshold:2/2");

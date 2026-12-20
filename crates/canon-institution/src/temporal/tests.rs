@@ -668,6 +668,19 @@ fn a_member_who_left_by_a_stated_fact_no_longer_counts_toward_most_of_the_club()
 }
 
 #[test]
+fn a_yes_dated_before_its_proposal_is_no_answer_to_it() {
+    let [p, s] = proposal(30, AGENT);
+    let (mut acts, roots) = majority_club(&[]);
+    acts.extend([p.clone(), s, vote(&p.id, A, 20), vote(&p.id, B, 40)]);
+    let result = interpret(&Log::from_acts(acts.clone()), &roots, 50).unwrap();
+    let decision = receipt(&result, &p.id);
+    assert_eq!(decision.status(), crate::AdmissionState::Proposed);
+    acts.push(vote(&p.id, A, 45));
+    let result = interpret(&Log::from_acts(acts), &roots, 50).unwrap();
+    assert_eq!(receipt(&result, &p.id).effective_at(), Some(45));
+}
+
+#[test]
 fn a_stated_fact_cannot_take_effect_before_it_was_written() {
     let joined = seat("human:cy", 20, "human:founder");
     let (acts, mut roots) = majority_club(core::slice::from_ref(&joined));

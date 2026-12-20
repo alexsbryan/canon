@@ -729,6 +729,12 @@ pub struct Proposal<'a> {
     pub actor: &'a str,
 }
 
+/// Whether `s` answers `p`: said about it, and no earlier than it was put. A word dated before its proposal is no
+/// answer to it, whoever reads the count.
+fn answers(p: &Proposal, s: &crate::fold::Stated) -> bool {
+    s.about == p.id.as_str() && s.at >= p.at
+}
+
 fn is_human(actor: &str) -> bool {
     Person::of(actor).is_some()
 }
@@ -1039,7 +1045,7 @@ impl Canon {
     ) -> Tally<'a> {
         let mut said: Vec<(Person<'a>, &crate::fold::Stated)> = self
             .people_on(p.id.as_str())
-            .filter(|(_, s)| counts(s))
+            .filter(|(_, s)| answers(p, s) && counts(s))
             .collect();
         said.sort_by_key(|(_, s)| s.at);
         let mut t = Tally::default();
@@ -1258,9 +1264,9 @@ struct Count<'a, E>(&'a Canon, E);
 impl<'a, E: Electorate> Count<'a, E> {
     /// What the people the rule names said about it, as it stood at `until`.
     /// Only human holders count; the record keeps everyone's word,
-    /// ratification counts the people the rule names. `after` drops
-    /// everything at or before a moment; `implicit` counts the proposer's
-    /// own act as their approval.
+    /// ratification counts the people the rule names. Only words that
+    /// [`answers`] it count; `after` drops everything at or before a moment;
+    /// `implicit` counts the proposer's own act as their approval.
     ///
     /// **Each person counts once, by their latest word.** A no takes back
     /// their yes, the proposer's own act included, and a yes takes back their
@@ -1275,7 +1281,7 @@ impl<'a, E: Electorate> Count<'a, E> {
         let mut said: Vec<&crate::fold::Stated> = (self.0)
             .positions
             .iter()
-            .filter(|s| s.about == p.id.as_str() && after.is_none_or(|a| s.at > a) && s.at <= until)
+            .filter(|s| answers(p, s) && after.is_none_or(|a| s.at > a) && s.at <= until)
             .collect();
         said.sort_by_key(|s| s.at);
         for s in said {
