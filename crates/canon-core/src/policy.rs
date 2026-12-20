@@ -576,23 +576,17 @@ impl Policy for Rule {
                         cited.push(id.clone());
                     }
                 }
-                let (prior, subject) = match key {
-                    Some(LadderKey::Cited) if !cited.is_empty() => (
-                        canon.ladder(Keyed::Cited(&cited), repair).len(),
-                        format!(
-                            "citing {}",
-                            cited
-                                .iter()
-                                .map(ActId::as_str)
-                                .collect::<Vec<_>>()
-                                .join(", ")
-                        ),
-                    ),
+                let (keyed, subject) = match key {
+                    Some(LadderKey::Cited) if !cited.is_empty() => {
+                        let ids: Vec<&str> = cited.iter().map(ActId::as_str).collect();
+                        (Keyed::Cited(&cited), format!("citing {}", ids.join(", ")))
+                    }
                     _ => (
-                        canon.ladder(Keyed::About(&attrs.about), repair).len(),
+                        Keyed::About(&attrs.about),
                         format!("about `{}`", attrs.about),
                     ),
                 };
+                let prior = canon.ladder(keyed, repair).len();
                 let at = prior.min(ladder.len() - 1);
                 let rung = ladder[at];
                 let fallback = if *key == Some(LadderKey::Cited) && cited.is_empty() {
