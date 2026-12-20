@@ -215,19 +215,38 @@ pub enum Keyed<'a> {
     Cited(&'a [ActId]),
 }
 
+/// What a ladder counts of a decision, so a caller outside canon need not build a [`Ruling`].
+pub trait Counted {
+    fn about(&self) -> &str;
+    fn citing(&self) -> &[ActId];
+    fn outcome(&self) -> crate::standing::Outcome;
+}
+
+impl Counted for Ruling {
+    fn about(&self) -> &str {
+        &self.about
+    }
+    fn citing(&self) -> &[ActId] {
+        &self.citing
+    }
+    fn outcome(&self) -> crate::standing::Outcome {
+        self.outcome
+    }
+}
+
 /// The decisions a graduated ladder counts, read from `rulings` in fold
-/// order: what [`Canon::ladder`] returns, for a caller holding rulings
+/// order: what [`Canon::ladder`] returns, for a caller holding decisions
 /// without a `Canon`. `repair` as there.
-pub fn ladder<'a>(
-    rulings: impl IntoIterator<Item = &'a Ruling>,
+pub fn ladder<'a, R: Counted + ?Sized>(
+    rulings: impl IntoIterator<Item = &'a R>,
     key: Keyed<'_>,
     repair: bool,
-) -> Vec<&'a Ruling> {
-    let keyed: Vec<&Ruling> = rulings
+) -> Vec<&'a R> {
+    let keyed: Vec<&R> = rulings
         .into_iter()
         .filter(|r| match key {
-            Keyed::About(s) => r.about == s,
-            Keyed::Cited(ids) => r.citing.iter().any(|c| ids.contains(c)),
+            Keyed::About(s) => r.about() == s,
+            Keyed::Cited(ids) => r.citing().iter().any(|c| ids.contains(c)),
         })
         .collect();
     if !repair {
@@ -236,12 +255,12 @@ pub fn ladder<'a>(
     // Rulings come in fold order, which is time order.
     let since = keyed
         .iter()
-        .rposition(|r| r.outcome == crate::standing::Outcome::Supported)
+        .rposition(|r| r.outcome() == crate::standing::Outcome::Supported)
         .map_or(0, |i| i + 1);
     keyed[since..]
         .iter()
         .copied()
-        .filter(|r| r.outcome == crate::standing::Outcome::Conflicts)
+        .filter(|r| r.outcome() == crate::standing::Outcome::Conflicts)
         .collect()
 }
 

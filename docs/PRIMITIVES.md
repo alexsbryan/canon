@@ -284,7 +284,8 @@ permission system with both grants and denials is one where nobody can answer
 `BUILT` (`policy.rs`: `Rule`, `Authority`, `Attributes`, `Decision`, the
 `Policy` trait; `act.rs`: the `policy`, `decided` and `rank` ops;
 `fold.rs`: `Canon::{policy_for, prior_decisions, rank_of}`, and `ladder`, the
-count `Canon::ladder` reads, free for a caller holding rulings)
+count `Canon::ladder` reads, free over anything `Counted`: subject, citations
+and outcome, so a caller need not build a `Ruling`)
 
 Ships as one enum rather than one struct per policy. The set this library
 ships is closed and has to serialize — a policy lives in the ledger, not in a

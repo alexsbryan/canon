@@ -44,6 +44,7 @@ export::Binding  sign::Binding
 export::Canon  fold::Canon
 export::Commitment  fold::Commitment
 export::Conflict  fold::Conflict
+export::Counted  fold::Counted
 export::Decision  policy::Decision
 export::Disposition  fold::Disposition
 export::Effect  projection::Effect
@@ -146,11 +147,13 @@ fold::Commitment::status  fn status (& self) -> & Status
 fold::Commitment::text  fn text (& self) -> & str
 fold::Conflict  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Conflict { pub a : ActId , pub b : ActId , pub disposition : Disposition , # [serde (default)] pub at : i64 , }
 fold::Conflict::is_pair  fn is_pair (& self , _ : & ActId , _ : & ActId) -> bool
+fold::Counted  pub trait Counted { fn about (& self) -> & str ; fn citing (& self) -> & [ActId] ; fn outcome (& self) -> crate :: standing :: Outcome ; }
 fold::Disposition  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (tag = "disposition" , rename_all = "snake_case")] pub enum Disposition { Open { reason : String } , Tolerated { rationale : String , # [serde (default , skip_serializing_if = "Option::is_none")] revisit : Option < String > , } , Dismissed { # [serde (default , skip_serializing_if = "String::is_empty")] rationale : String , } , }
 fold::Keyed  # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Keyed < 'a > { About (& 'a str) , Cited (& 'a [ActId]) , }
 fold::Question  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Question { pub id : ActId , pub text : String , pub status : Status , pub asked_at : i64 , pub actor : String , # [serde (default , skip_serializing_if = "Option::is_none")] pub proposal : Option < String > , }
 fold::Retraction  # [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Retraction { pub act : ActId , pub target : ActId , # [serde (default , skip_serializing_if = "Option::is_none")] pub scope : Option < crate :: scope :: Scope > , pub actor : String , pub at : i64 , # [serde (default , skip_serializing_if = "String::is_empty")] pub rationale : String , pub verdict : crate :: ratify :: Verdict , }
 fold::Ruling  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Ruling { pub about : String , pub outcome : crate :: standing :: Outcome , pub authority : crate :: policy :: Authority , # [serde (default , skip_serializing_if = "String::is_empty")] pub rationale : String , pub at : i64 , pub actor : String , pub act : ActId , # [serde (default , skip_serializing_if = "Vec::is_empty")] pub citing : Vec < ActId > , }
+fold::Ruling::impl::Counted  
 fold::Silence  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Silence { pub about : String , pub rationale : String , pub at : i64 , pub actor : String , pub act : ActId , }
 fold::Stated  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Stated { pub about : String , pub position : crate :: standing :: Position , pub by : String , pub at : i64 , pub act : ActId , }
 fold::Status  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (tag = "status" , rename_all = "snake_case")] pub enum Status { Active , Superseded { by : ActId , } , Retracted { at : i64 , } , Proposed { needs : String , } , Refused { at : i64 , by : String , why : String , } , }
@@ -158,7 +161,7 @@ fold::Voice  # [derive (Debug)] pub struct Voice < 'a > { pub asked : Vec < & 'a
 fold::Voice < '_ >::answered  fn answered (& self) -> usize
 fold::Voice < '_ >::is_empty  fn is_empty (& self) -> bool
 fold::Voice < '_ >::open  fn open (& self) -> usize
-fold::ladder  fn ladder < 'a > (_ : impl IntoIterator < Item = & 'a Ruling > , _ : Keyed < '_ > , _ : bool ,) -> Vec < & 'a Ruling >
+fold::ladder  fn ladder < 'a , R : Counted + ? Sized > (_ : impl IntoIterator < Item = & 'a R > , _ : Keyed < '_ > , _ : bool ,) -> Vec < & 'a R >
 horizon::Horizon  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Horizon { pub target : ActId , pub at : i64 , # [serde (default , skip_serializing_if = "String::is_empty")] pub rationale : String , pub set_at : i64 , pub act : ActId , }
 id::ActId  # [derive (Debug , Clone , PartialEq , Eq , PartialOrd , Ord , Hash , Serialize , Deserialize)] # [serde (transparent)] pub struct ActId (String) ;
 id::ActId::as_str  fn as_str (& self) -> & str

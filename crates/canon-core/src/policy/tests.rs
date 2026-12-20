@@ -553,6 +553,39 @@ fn a_caller_holding_rulings_counts_the_ladder_canon_counts() {
         crate::ladder(&by_hand, Keyed::Cited(&cited), false).len(),
         3
     );
+
+    // A caller with only what the ladder reads, and no authority or
+    // rationale to invent, counts the same decisions.
+    struct Bare(String, Vec<ActId>, Outcome);
+    impl crate::Counted for Bare {
+        fn about(&self) -> &str {
+            &self.0
+        }
+        fn citing(&self) -> &[ActId] {
+            &self.1
+        }
+        fn outcome(&self) -> Outcome {
+            self.2
+        }
+    }
+    let bare: Vec<Bare> = (by_hand.iter())
+        .map(|r| Bare(r.about.clone(), r.citing.clone(), r.outcome))
+        .collect();
+    let read = |r: &dyn crate::Counted| (r.about().to_string(), r.citing().to_vec(), r.outcome());
+    for key in [Keyed::About(about), Keyed::Cited(&cited)] {
+        for repair in [false, true] {
+            let theirs: Vec<_> = crate::ladder(&bare, key, repair)
+                .into_iter()
+                .map(|r| read(r))
+                .collect();
+            let canons: Vec<_> = canon
+                .ladder(key, repair)
+                .into_iter()
+                .map(|r| read(r))
+                .collect();
+            assert_eq!(theirs, canons, "bare: {key:?}, repair {repair}");
+        }
+    }
 }
 
 #[test]
