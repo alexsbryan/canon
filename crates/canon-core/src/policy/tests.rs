@@ -502,6 +502,60 @@ fn a_repair_resets_the_ladder() {
 }
 
 #[test]
+fn a_caller_holding_rulings_counts_the_ladder_canon_counts() {
+    let about = "pans left in the sink overnight";
+    let decisions = |id: &ActId| {
+        vec![
+            decided(about, Outcome::Conflicts, &[id], 200),
+            decided("pans soaking, sorted out", Outcome::Supported, &[id], 201),
+            decided(about, Outcome::Conflicts, &[id], 202),
+            decided(about, Outcome::Conflicts, &[], 203),
+        ]
+    };
+    let (canon, sink) = sink_canon(decisions);
+    // What a caller outside canon holds: rulings it built itself, in time
+    // order, from the decisions it recorded.
+    let by_hand: Vec<crate::fold::Ruling> = decisions(&sink)
+        .into_iter()
+        .map(|a| match a.kind {
+            ActKind::Decided {
+                about,
+                outcome,
+                authority,
+                rationale,
+                citing,
+            } => crate::fold::Ruling {
+                about,
+                outcome,
+                authority,
+                rationale,
+                at: a.ts_unix,
+                actor: a.actor,
+                act: a.id,
+                citing,
+            },
+            _ => unreachable!("only decisions here"),
+        })
+        .collect();
+    let cited = [sink];
+    for key in [Keyed::About(about), Keyed::Cited(&cited)] {
+        for repair in [false, true] {
+            assert_eq!(
+                crate::ladder(&by_hand, key, repair),
+                canon.ladder(key, repair),
+                "{key:?}, repair {repair}"
+            );
+        }
+    }
+    // Not a match of two empty lists: the repair closes the episode.
+    assert_eq!(crate::ladder(&by_hand, Keyed::Cited(&cited), true).len(), 1);
+    assert_eq!(
+        crate::ladder(&by_hand, Keyed::Cited(&cited), false).len(),
+        3
+    );
+}
+
+#[test]
 fn nothing_cited_against_falls_back_to_about_and_says_so() {
     let about = "pans left in the sink overnight";
     let (canon, _) = sink_canon(|_| vec![decided(about, Outcome::Conflicts, &[], 200)]);

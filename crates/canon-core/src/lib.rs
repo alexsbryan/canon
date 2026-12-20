@@ -38,8 +38,8 @@ pub mod standing;
 pub use act::{Act, ActKind, ANONYMOUS, FORMAT_VERSION, SIGNED_VERSION, UNSIGNED_VERSION};
 pub use allot::{AdoptedAllocation, Allocation, Allotment, Order};
 pub use fold::{
-    Adopted, Ancestry, Canon, Commitment, Conflict, Disposition, Keyed, Question, Retraction,
-    Ruling, Silence, Stated, Status, Voice,
+    ladder, Adopted, Ancestry, Canon, Commitment, Conflict, Disposition, Keyed, Question,
+    Retraction, Ruling, Silence, Stated, Status, Voice,
 };
 pub use horizon::Horizon;
 pub use id::{short_digest, ActId, ID_PREFIX};

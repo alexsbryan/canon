@@ -85,6 +85,7 @@ export::Verdict  ratify::Verdict
 export::Verified  sign::Verified
 export::Voice  fold::Voice
 export::default_outcome  policy::default_outcome
+export::ladder  fold::ladder
 export::short_digest  id::short_digest
 fold::Adopted  # [derive (Debug , Clone , PartialEq , Eq , Serialize)] pub struct Adopted { # [serde (default , skip_serializing_if = "Option::is_none")] pub scope : Option < crate :: scope :: Scope > , pub rule : crate :: policy :: Rule , pub text : String , pub at : i64 , pub actor : String , pub act : ActId , # [serde (default , skip_serializing_if = "Option::is_none")] pub verdict : Option < crate :: ratify :: Verdict > , }
 fold::Ancestry  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Ancestry { pub lineage : String , pub generation : String , pub source : Option < String > , pub at : i64 , }
@@ -157,6 +158,7 @@ fold::Voice  # [derive (Debug)] pub struct Voice < 'a > { pub asked : Vec < & 'a
 fold::Voice < '_ >::answered  fn answered (& self) -> usize
 fold::Voice < '_ >::is_empty  fn is_empty (& self) -> bool
 fold::Voice < '_ >::open  fn open (& self) -> usize
+fold::ladder  fn ladder < 'a > (_ : impl IntoIterator < Item = & 'a Ruling > , _ : Keyed < '_ > , _ : bool ,) -> Vec < & 'a Ruling >
 horizon::Horizon  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Horizon { pub target : ActId , pub at : i64 , # [serde (default , skip_serializing_if = "String::is_empty")] pub rationale : String , pub set_at : i64 , pub act : ActId , }
 id::ActId  # [derive (Debug , Clone , PartialEq , Eq , PartialOrd , Ord , Hash , Serialize , Deserialize)] # [serde (transparent)] pub struct ActId (String) ;
 id::ActId::as_str  fn as_str (& self) -> & str

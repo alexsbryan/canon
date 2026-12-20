@@ -215,6 +215,36 @@ pub enum Keyed<'a> {
     Cited(&'a [ActId]),
 }
 
+/// The decisions a graduated ladder counts, read from `rulings` in fold
+/// order: what [`Canon::ladder`] returns, for a caller holding rulings
+/// without a `Canon`. `repair` as there.
+pub fn ladder<'a>(
+    rulings: impl IntoIterator<Item = &'a Ruling>,
+    key: Keyed<'_>,
+    repair: bool,
+) -> Vec<&'a Ruling> {
+    let keyed: Vec<&Ruling> = rulings
+        .into_iter()
+        .filter(|r| match key {
+            Keyed::About(s) => r.about == s,
+            Keyed::Cited(ids) => r.citing.iter().any(|c| ids.contains(c)),
+        })
+        .collect();
+    if !repair {
+        return keyed;
+    }
+    // Rulings come in fold order, which is time order.
+    let since = keyed
+        .iter()
+        .rposition(|r| r.outcome == crate::standing::Outcome::Supported)
+        .map_or(0, |i| i + 1);
+    keyed[since..]
+        .iter()
+        .copied()
+        .filter(|r| r.outcome == crate::standing::Outcome::Conflicts)
+        .collect()
+}
+
 /// A retraction written by someone without standing over what it retracts.
 ///
 /// Not applied when written, and not refused either: it waits, like an add by
@@ -645,27 +675,7 @@ impl Canon {
     /// is exactly [`Self::prior_decisions`]. Still decisions, never
     /// observations — the same line `prior_decisions` holds.
     pub fn ladder(&self, key: Keyed<'_>, repair: bool) -> Vec<&Ruling> {
-        let keyed: Vec<&Ruling> = self
-            .rulings
-            .iter()
-            .filter(|r| match key {
-                Keyed::About(s) => r.about == s,
-                Keyed::Cited(ids) => r.citing.iter().any(|c| ids.contains(c)),
-            })
-            .collect();
-        if !repair {
-            return keyed;
-        }
-        // Rulings are pushed in fold order, which is time order.
-        let since = keyed
-            .iter()
-            .rposition(|r| r.outcome == crate::standing::Outcome::Supported)
-            .map_or(0, |i| i + 1);
-        keyed[since..]
-            .iter()
-            .copied()
-            .filter(|r| r.outcome == crate::standing::Outcome::Conflicts)
-            .collect()
+        ladder(&self.rulings, key, repair)
     }
 
     /// How many people seconded this question. Read by `open` and nothing
