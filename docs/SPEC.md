@@ -110,7 +110,7 @@ recognise MUST carry the line unchanged and MUST NOT interpret it.
 | `position` | `about`, `citing?`, `pull`, `because` | Somebody takes a position |
 | `grant` | `holder`, `scope`, `horizon?`, `rationale?` | Standing over a scope |
 | `withdraw` | `holder`, `scope`, `rationale?` | Standing given up, or stood down |
-| `scoped` | `commitment`, `scope` | A commitment belongs to a scope |
+| `scoped` | `commitment`, `scope` | A commitment, or its author's `retract` or `revert`, belongs to a scope |
 | `policy` | `text`, `rule`, `scope?` | What this canon decides under |
 | `ratification` | `text`, `rule`, `scope?`, `governs?`, `personal?` | How a proposal in a scope becomes a rule |
 | `decided` | `about`, `outcome`, `authority`, `rationale?`, `citing[]?` | The group decided something |
@@ -507,6 +507,22 @@ canon — and a `revert` naming several targets applies to all of them or to
 none. It is judged against the standing that stood when the revert was
 written, so a grant deleted today does not retroactively unseat what was
 done under it.
+
+**Nested rooms: a change placed above is decided there.** A `retract` or
+`revert` may be placed in a scope by a `scoped` act of its author's, the way
+an `assert` is. Placed in a scope that covers its target's, it is decided in
+that scope alone: by standing over it, and, put to it as a proposal, by the
+people who could have retracted there; the covered scope's holders have no
+separate say. Placed in its target's own scope, or not placed, it is decided
+as above. Placed in a scope that neither is nor covers its target's, it is
+recorded and NOT applied, and the reason names where to place it. A
+`supersede` whose new commitment is placed in a scope covered by the scope of
+a commitment it replaces is judged under that higher scope's ratification
+rule, the highest such scope's when there are several: a scope never ends a
+rule of a scope above it by its own decision, and the scope above may move
+its own rule down. The canon as a whole is above every scope, so a canon-wide
+rule replaced from a scope is judged by the canon-wide rule, and a removal of
+one is not placed. No scope covers a person's own but their own.
 
 **8. A schedule is a query, not an act.** There is no op that records a turn
 taken, and there must not be one. Given a scope's `allot`, the grants held at

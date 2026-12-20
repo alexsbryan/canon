@@ -947,17 +947,17 @@ pub fn supersede(args: &[String]) -> i32 {
 pub fn retract(args: &[String]) -> i32 {
     let pos = positionals(args);
     let Some(needle) = pos.first() else {
-        return fail("usage: canon repeal <id> -m \"<reason>\"");
+        return fail("usage: canon repeal <id> -m \"<reason>\" [--area <area>]");
     };
+    // An area above the rule's appeals it there: that area alone decides.
+    let scope = or_fail!(scope_arg(args));
     let (d, _, st) = or_fail!(load());
     let target = or_fail!(crate::explain::resolve_any(&st, needle));
-    let act = or_fail!(write(
-        &d,
-        ActKind::Retract {
-            target: target.clone(),
-            rationale: flag(args, "-m").unwrap_or_default().to_string(),
-        },
-    ));
+    let kind = ActKind::Retract {
+        target: target.clone(),
+        rationale: flag(args, "-m").unwrap_or_default().to_string(),
+    };
+    let act = or_fail!(write_placed(&d, &store::actor(), kind, scope));
     governed(&d, &act.id, || println!("repealed {target}"))
 }
 
@@ -1031,20 +1031,19 @@ pub fn act_matching(log: &Log, needle: &str, hint: &str) -> Result<ActId, String
 pub fn undo(args: &[String]) -> i32 {
     let pos = positionals(args);
     let Some(target) = pos.first() else {
-        return fail("usage: canon undo <act-id> -m \"<reason>\"");
+        return fail("usage: canon undo <act-id> -m \"<reason>\" [--area <area>]");
     };
+    let scope = or_fail!(scope_arg(args));
     let (d, log, _) = or_fail!(load());
     let act_id = or_fail!(act_matching(&log, target, " — `canon log` to see them"));
     // A close's marker brings the retracts written under it: one act reopens.
     let targets = crate::close::undo_targets(&log, &act_id);
     let reopened = targets.len() - 1;
-    let a = or_fail!(write(
-        &d,
-        ActKind::Revert {
-            targets,
-            rationale: flag(args, "-m").unwrap_or_default().to_string(),
-        },
-    ));
+    let kind = ActKind::Revert {
+        targets,
+        rationale: flag(args, "-m").unwrap_or_default().to_string(),
+    };
+    let a = or_fail!(write_placed(&d, &store::actor(), kind, scope));
     // Deleting somebody else's act takes standing over it, the same as
     // retracting one. The fold says which before anything claims an
     // effect.

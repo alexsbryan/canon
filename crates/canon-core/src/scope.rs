@@ -72,6 +72,22 @@ impl Scope {
         self.0.split('.').count()
     }
 
+    /// Which room decides a change placed in this one that ends a commitment in `target`'s: the higher of the two
+    /// when they nest, the whole canon above every room. A removal is placed in its target's room or one above it,
+    /// else refused; a replacement placed beside is put to both, as before. No group room is above a person's.
+    pub fn over(&self, target: Option<&Scope>, removal: bool) -> Result<Decides, String> {
+        match target {
+            Some(t) if t == self => Ok(Decides::Each),
+            Some(t) if self.covers(t) => Ok(Decides::Placed),
+            Some(t) if !t.covers(self) && !removal => Ok(Decides::Each),
+            _ if !removal => Ok(Decides::Target),
+            Some(t) => Err(format!(
+                "that rule is in `{t}`, and `{self}` is neither that room nor above it: place it in `{t}` or above"
+            )),
+            None => Err("that rule is the whole canon's, above every area: write it with no area".into()),
+        }
+    }
+
     /// The scope one level up, if any.
     pub fn parent(&self) -> Option<Self> {
         self.0.rsplit_once('.').map(|(head, _)| Self(head.into()))
@@ -95,6 +111,17 @@ impl core::fmt::Display for Scope {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(&self.0)
     }
+}
+
+/// The room that decides a change placed in one room that ends a commitment in another. See [`Scope::over`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decides {
+    /// The room it was placed in, alone: it is above the other.
+    Placed,
+    /// The room of the commitment it ends, alone: it is above the room it was placed in.
+    Target,
+    /// Each of them: they are the same room, or side by side.
+    Each,
 }
 
 /// Standing somebody holds, over some scope, possibly until some date.

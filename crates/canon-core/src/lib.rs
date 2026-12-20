@@ -50,7 +50,7 @@ pub use projection::{Effect, Projection, ProjectionError};
 pub use ratify::{
     AdoptedRatify, BadBar, Bar, Between, Governs, NotARule, Proposal, Ratify, Seat, Verdict,
 };
-pub use scope::{Grant, Scope};
+pub use scope::{Decides, Grant, Scope};
 pub use sign::{Binding, Key, Verified};
 pub use standing::{Outcome, Position, Pull, Source, Standing};
 

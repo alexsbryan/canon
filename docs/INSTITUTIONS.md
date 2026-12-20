@@ -160,7 +160,14 @@ the normal installer installs `canon`.
 
 The preview handles explicitly named rooms where people already hold seats.
 When a change affects several rooms, every required room's
-procedure must pass. A group can take back a role it gave: a withdrawal of
+procedure must pass, with one exception for nested rooms. A change placed
+in a room above another it affects is decided by that room alone: an appeal
+to the house over a ruling in a room it gave is the house's to decide, and
+the room's holders have no separate say. A room never ends a rule of a room
+above it by its own decision: a replacement placed below the rule it
+replaces goes to the room above, which may move its own rule down, and a
+removal placed below or beside its rule's room is refused, with the room to
+place it in. A group can take back a role it gave: a withdrawal of
 someone's seat is decided by the people who would hold that room without
 it, under the room's procedure, so the holder's no counts as one member's.
 Anyone can step down from a seat on their own, and a room named for a

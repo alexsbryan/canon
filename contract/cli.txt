@@ -31,7 +31,7 @@ position  --citing -m  | --against --toward
 question  --from-proposal  |
 rank    |
 ratification  --area --governs --personal -m  | --json
-repeal  -m  |
+repeal  --area -m  |
 replay  --constitutional --escalate --expect --objections --of --out --passes --profile --rulings --scenario --write-scenario  | --brief --by-about --cautious --json --no-repair
 respond  --attribution --corrects --remaining --source  |
 review  --area  | --json
@@ -41,7 +41,7 @@ second    |
 share    |
 silence  -m  |
 ui    |
-undo  -m  |
+undo  --area -m  |
 upgrade    | --paste
 voice    |
 who    | --json

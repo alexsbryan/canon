@@ -1,6 +1,6 @@
 use super::*;
 use crate::AdmissionState as State;
-use canon_core::{ActKind, Governs, Pull};
+use canon_core::{ActKind, Canon, Governs, Pull};
 const A: &str = "human:ada";
 const B: &str = "human:ben";
 const AGENT: &str = "agent:scribe";
@@ -1258,4 +1258,334 @@ fn a_role_given_again_is_taken_back_whole() {
     let read = club_with(&[hold(K, "club.operator"), again], said, 20);
     assert_eq!(receipt(&read, &back.id).effective_at(), Some(12));
     assert!(!holds(&read, K, "club.operator"));
+}
+
+// Nested rooms. The club (Ada and Ben, by majority) gave `club.disputes` to Mo, who decides there by his own assent;
+// the whole canon decides by Ada's. Mo's ruling R is in force in his room, the club's rule C in the club and Ada's
+// canon-wide rule W at the top. Each case is read by this reader and by canon's fold, which must give one answer.
+const MO: &str = "human:mo";
+const ZED: &str = "human:zed";
+fn in_room(id: &ActId, room: &str, at: i64, by: &str) -> Act {
+    let scope = Scope::new(room).unwrap();
+    act(
+        ActKind::Scoped {
+            commitment: id.clone(),
+            scope,
+        },
+        at,
+        by,
+    )
+}
+fn assert_at(text: &str, by: &str) -> Act {
+    let kind = ActKind::Assert {
+        text: text.into(),
+        from: None,
+        source: None,
+    };
+    act(kind, 2, by)
+}
+fn rule(text: &str, room: &str, by: &str) -> [Act; 2] {
+    let r = assert_at(text, by);
+    let s = in_room(&r.id, room, 2, by);
+    [r, s]
+}
+fn objects(id: &ActId, who: &str, at: i64) -> Act {
+    let kind = ActKind::Position {
+        about: id.to_string(),
+        citing: None,
+        pull: Pull::Against,
+        because: "I ruled on this".into(),
+    };
+    act(kind, at, who)
+}
+fn procedure(scope: Option<Scope>, holder: &str, at: i64, by: &str) -> Act {
+    let kind = ActKind::Ratification {
+        scope,
+        rule: Ratify::Joint {
+            holders: vec![holder.into()],
+        },
+        text: format!("{holder} decides"),
+        governs: Some(Governs::All),
+        personal: None,
+    };
+    act(kind, at, by)
+}
+struct Nest {
+    r: ActId,
+    c: ActId,
+    w: ActId,
+    read: Institution,
+    fold: Canon,
+}
+/// The three rules and both readings of the record with `later` written after them, at 20.
+fn nest(later: &[Act]) -> Nest {
+    let room = Scope::new("club.disputes").unwrap();
+    let mo = ActKind::Grant {
+        holder: MO.into(),
+        scope: room.clone(),
+        horizon: None,
+        rationale: String::new(),
+    };
+    let [r, rs] = rule("Quiet after ten, as Mo ruled", "club.disputes", MO);
+    let [c, cs] = rule("The club meets on Sundays", "club", A);
+    let w = assert_at("Every rule is written in plain words", A);
+    let mut stated = vec![
+        act(mo, 0, "human:founder"),
+        procedure(Some(room), MO, 0, "human:founder"),
+    ];
+    stated.extend([
+        procedure(None, A, 2, A),
+        r.clone(),
+        rs,
+        c.clone(),
+        cs,
+        w.clone(),
+    ]);
+    let (mut acts, roots) = majority_club(&stated);
+    acts.extend([
+        vote(&r.id, MO, 3),
+        vote(&c.id, A, 3),
+        vote(&c.id, B, 3),
+        vote(&w.id, A, 3),
+    ]);
+    acts.extend_from_slice(later);
+    let read = interpret(&Log::from_acts(acts.clone()), &roots, 20).unwrap();
+    let fold = Log::from_acts(acts).derive_at(20);
+    Nest {
+        r: r.id,
+        c: c.id,
+        w: w.id,
+        read,
+        fold,
+    }
+}
+impl Nest {
+    /// In force in this reading, and in the fold.
+    fn in_force(&self, id: &ActId) -> (bool, bool) {
+        let active =
+            |c: Option<&Commitment>| c.is_some_and(|c| matches!(c.status(), Status::Active));
+        (
+            active(self.read.projection().get(id)),
+            active(self.fold.get(id)),
+        )
+    }
+    /// Why each refused it, if it did.
+    fn refused(&self, id: &ActId) -> (Option<&str>, Option<&str>) {
+        let here = (self.read.admissions.iter())
+            .find(|d| d.source == *id)
+            .and_then(|d| d.unsupported());
+        let ungoverned = (self.fold.ungoverned().iter())
+            .find(|(a, _)| a == id)
+            .map(|(_, why)| why.as_str());
+        let status = self.fold.get(id).and_then(|c| match c.status() {
+            Status::Refused { why, .. } => Some(why.as_str()),
+            _ => None,
+        });
+        (here, ungoverned.or(status))
+    }
+}
+fn retract(target: &ActId, at: i64, by: &str) -> Act {
+    let kind = ActKind::Retract {
+        target: target.clone(),
+        rationale: "Appealed".into(),
+    };
+    act(kind, at, by)
+}
+fn replace(old: &ActId, at: i64, by: &str) -> Act {
+    let kind = ActKind::Supersede {
+        old: vec![old.clone()],
+        text: format!("A new rule written at {at}"),
+        rationale: "Appealed".into(),
+    };
+    act(kind, at, by)
+}
+
+#[test]
+fn the_fixture_has_its_three_rules_in_force_in_both_readings() {
+    let n = nest(&[]);
+    for id in [&n.r, &n.c, &n.w] {
+        assert_eq!(n.in_force(id), (true, true));
+    }
+}
+
+/// Plant: today's readers, which place no removal: this reader puts the retraction to Mo's room, and the fold counts
+/// Mo, who covers nothing above, among those whose objection refuses it.
+#[test]
+fn an_appeal_placed_in_the_room_above_is_decided_there_over_the_covered_rooms_no() {
+    let r = nest(&[]).r;
+    let appeal = retract(&r, 10, ZED);
+    let placed = in_room(&appeal.id, "club", 10, ZED);
+    let said = [
+        objects(&appeal.id, MO, 11),
+        vote(&appeal.id, A, 12),
+        vote(&appeal.id, B, 12),
+    ];
+    let mut later = vec![appeal.clone(), placed];
+    later.extend(said.clone());
+    assert_eq!(nest(&later).in_force(&r), (false, false));
+    // The same appeal left in Mo's room is his to decide, as before.
+    let mut later = vec![appeal];
+    later.extend(said);
+    assert_eq!(nest(&later).in_force(&r), (true, true));
+}
+
+/// Plant: this reader putting the revert to Mo's room as well, where his no refuses it.
+#[test]
+fn a_revert_placed_in_the_room_above_is_that_rooms_alone() {
+    let r = nest(&[]).r;
+    let undo = act(
+        ActKind::Revert {
+            targets: vec![r.clone()],
+            rationale: "Appealed".into(),
+        },
+        10,
+        B,
+    );
+    let later = [
+        undo.clone(),
+        in_room(&undo.id, "club", 10, B),
+        objects(&undo.id, MO, 11),
+        vote(&undo.id, A, 12),
+        vote(&undo.id, B, 12),
+    ];
+    assert_eq!(nest(&later).in_force(&r), (false, false));
+}
+
+/// Plant: this reader asking both rooms of a replacement, where Mo's no refuses it.
+#[test]
+fn a_replacement_placed_in_the_room_above_ends_the_covered_rooms_rule_by_that_room_alone() {
+    let r = nest(&[]).r;
+    let new = replace(&r, 10, B);
+    let later = [
+        new.clone(),
+        in_room(&new.id, "club", 10, B),
+        objects(&new.id, MO, 11),
+        vote(&new.id, A, 12),
+        vote(&new.id, B, 12),
+    ];
+    let n = nest(&later);
+    assert_eq!(n.in_force(&r), (false, false));
+    assert_eq!(n.in_force(&new.id), (true, true));
+}
+
+/// Plant: today's fold, which judges Mo's replacement by his own room and retires the club's rule on his yes alone.
+#[test]
+fn a_replacement_placed_below_the_rule_it_replaces_is_decided_by_the_room_above() {
+    let c = nest(&[]).c;
+    let new = replace(&c, 10, MO);
+    let mut later = vec![
+        new.clone(),
+        in_room(&new.id, "club.disputes", 10, MO),
+        vote(&new.id, MO, 11),
+    ];
+    let alone = nest(&later);
+    assert_eq!(
+        alone.in_force(&c),
+        (true, true),
+        "Mo alone cannot end the club's rule"
+    );
+    assert_eq!(alone.in_force(&new.id), (false, false));
+    later.extend([vote(&new.id, A, 12), vote(&new.id, B, 12)]);
+    let club = nest(&later);
+    assert_eq!(club.in_force(&c), (false, false), "the club's yes can");
+    assert_eq!(club.in_force(&new.id), (true, true));
+}
+
+/// Plant: the fold judging a replacement of a canon-wide rule by the room it was placed in, where Mo's yes carries it.
+/// This reader reads no canon-wide room (it has no established electorate), so there it is refused as unsupported.
+#[test]
+fn a_replacement_of_a_canon_wide_rule_placed_in_a_room_is_decided_at_the_top() {
+    let w = nest(&[]).w;
+    let new = replace(&w, 10, MO);
+    let mut later = vec![
+        new.clone(),
+        in_room(&new.id, "club.disputes", 10, MO),
+        vote(&new.id, MO, 11),
+    ];
+    let n = nest(&later);
+    assert_eq!(
+        n.in_force(&w),
+        (true, true),
+        "Mo's room cannot end the canon's rule"
+    );
+    assert!(n
+        .read
+        .admissions
+        .iter()
+        .any(|d| d.source == new.id && d.status() == State::Refused));
+    later.push(vote(&new.id, A, 12));
+    let n = nest(&later);
+    assert!(
+        !n.in_force(&w).1,
+        "the canon's own procedure can, in the fold"
+    );
+    assert!(n.in_force(&new.id).1);
+}
+
+/// Plant: a removal placed below its target's room read as if unplaced; the fold puts it to the club instead.
+#[test]
+fn a_removal_placed_below_the_rule_it_ends_is_refused() {
+    let c = nest(&[]).c;
+    let gone = retract(&c, 10, MO);
+    let later = [
+        gone.clone(),
+        in_room(&gone.id, "club.disputes", 10, MO),
+        vote(&gone.id, A, 11),
+    ];
+    let n = nest(&later);
+    assert_eq!(n.in_force(&c), (true, true));
+    let (here, there) = n.refused(&gone.id);
+    assert_eq!(here, there, "one answer");
+    assert!(
+        here.is_some_and(|w| w.contains("place it in `club`")),
+        "{here:?}"
+    );
+}
+
+/// Plant: a removal placed in a room unrelated to its target's, read as if unplaced.
+#[test]
+fn a_removal_placed_in_a_room_that_neither_is_nor_covers_its_targets_is_refused() {
+    let c = nest(&[]).c;
+    let [own, own_s] = rule("Mo's own notes", "human:mo.notes", MO);
+    let elsewhere = retract(&c, 10, B);
+    let mine = retract(&own.id, 10, B);
+    let later = [
+        own,
+        own_s,
+        elsewhere.clone(),
+        in_room(&elsewhere.id, "ops", 10, B),
+        mine.clone(),
+        in_room(&mine.id, "club", 10, B),
+    ];
+    let n = nest(&later);
+    assert_eq!(n.in_force(&c), (true, true));
+    for id in [&elsewhere.id, &mine.id] {
+        let (here, there) = n.refused(id);
+        assert_eq!(here, there, "one answer");
+        assert!(
+            here.is_some_and(|w| w.contains("neither that room nor above it")),
+            "{here:?}"
+        );
+    }
+}
+
+/// Plant: a removal placed in its target's own room refused as if it were placed apart.
+#[test]
+fn a_removal_placed_in_its_targets_room_reads_as_an_unplaced_one() {
+    let r = nest(&[]).r;
+    let appeal = retract(&r, 10, ZED);
+    let said = [objects(&appeal.id, MO, 11), vote(&appeal.id, A, 12)];
+    let unplaced: Vec<_> = [appeal.clone()].into_iter().chain(said).collect();
+    let placed: Vec<_> = (unplaced.iter().cloned())
+        .chain([in_room(&appeal.id, "club.disputes", 10, ZED)])
+        .collect();
+    let reading = |n: Nest| {
+        (
+            n.in_force(&n.r),
+            n.refused(&appeal.id).1.map(str::to_string),
+        )
+    };
+    let unplaced = reading(nest(&unplaced));
+    assert_eq!(unplaced, reading(nest(&placed)));
+    assert_eq!(unplaced.0, (true, true));
 }

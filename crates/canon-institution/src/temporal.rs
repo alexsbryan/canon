@@ -6,8 +6,8 @@ use alloc::{
     vec::Vec,
 };
 use canon_core::{
-    ratify::personal_owner, Act, ActId, ActKind as K, AdoptedRatify, Between, Commitment, Effect,
-    Grant, Log, Projection, Ratify, Scope, Status, Verdict,
+    ratify::personal_owner, Act, ActId, ActKind as K, AdoptedRatify, Between, Commitment, Decides,
+    Effect, Grant, Log, Projection, Ratify, Scope, Status, Verdict,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -144,7 +144,8 @@ fn placed_by<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
         _ => targets(c).contains(id),
     };
     let quiet = !(log.acts().iter()).any(|c| c.ts_unix <= s.ts_unix && spoke(c));
-    let mine = |b: &&Act| b.id == *id && is_birth(b) && b.actor == s.actor;
+    let mine =
+        |b: &&Act| b.id == *id && (is_birth(b) || !targets(b).is_empty()) && b.actor == s.actor;
     let then = |b: &&Act| b.ts_unix == s.ts_unix || (quiet && b.ts_unix < s.ts_unix);
     (log.acts().iter()).find(mine).filter(then)
 }
@@ -240,6 +241,17 @@ fn motion<'a>(
                 return refused("a proposal has conflicting initial jurisdictions");
             };
             scopes.insert(before.scope_of(&b.id).cloned().or(born));
+        }
+        // Of the room it was placed in and a room it changes, the higher decides alone (canon-core's Scope::over).
+        if let Some(room) = before.scope_of(&a.id) {
+            let over = |s: &Option<Scope>| room.over(s.as_ref(), !targets(a).is_empty());
+            if let Some(Err(why)) = scopes.iter().map(over).find(Result::is_err) {
+                return refused(&why);
+            }
+            let above = scopes.iter().any(|s| over(s) == Ok(Decides::Target));
+            scopes
+                .retain(|s| over(s) != Ok(Decides::Placed) && (s.as_ref() != Some(room) || !above));
+            scopes.extend((!above).then(|| Some(room.clone())));
         }
     }
     // Standing the change would end never decides it: each room is put to those who'd hold it without that

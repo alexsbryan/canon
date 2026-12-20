@@ -78,6 +78,7 @@ help all` lists everything. Grouped here by what you're doing. Anything marked
 | Where an entry came from, and what it replaced | `canon why can-ffc1` |
 | Replace a rule, keeping the reason | `canon amend can-ffc1 "Guests may stay up to three nights." -m "Sam's cousin stayed two weeks and nobody knew how to raise it."` |
 | Withdraw a rule with no replacement | `canon repeal can-ffc1 -m "Nobody was using it."` |
+| Appeal a ruling to the area above the one that made it; that area alone decides | `canon repeal can-ffc1 --area house -m "The whole house should decide this."` |
 | Undo an entry — yours, or one you hold a seat over | `canon undo can-0ea2 -m "That was the wrong room."` |
 | Every entry, in order | `canon log` |
 

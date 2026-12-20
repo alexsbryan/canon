@@ -130,13 +130,15 @@ RECORD                                        (no model needed)
   amend <id> \"<text>\" -m \"<reason>\"      change a rule's words, and say why
   repeal <id> -m \"<reason>\"              take a rule away, no replacement; an id from the
                                          canon you copied names a rule you got from it.
-                                         Not in charge? It goes to whoever is, as a proposal
+                                         Not in charge? It goes to whoever is, as a proposal;
+                                         --area <a> appeals it to an area above the rule's
   close <area> -m \"<reason>\"            the area's work is over: repeal every rule in it
                                          and below, and refuse new ones there. All or
                                          nothing; `undo <close-id>` reopens it
   accept <a> <b> -m \"<reason>\"           keep two rules that conflict, on purpose
   dismiss <a> <b> [-m \"<reason>\"]        not a real conflict
-  undo <act-id> [-m \"<reason>\"]          take back an act — yours, or one in your area
+  undo <act-id> [-m \"<reason>\"]          take back an act — yours, or one in your area;
+                                         --area <a> puts it to an area above the act's
   question \"<text>\"                      record what the canon does not cover
   respond <question-id> \"<what you know>\" say what you know about a question; it makes no rule
           [--attribution \"<who said it>\"]  when you are passing on someone else's words

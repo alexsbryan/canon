@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::act::{Act, ActKind};
 use crate::id::ActId;
+use crate::scope::{Decides, Scope};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
@@ -1021,15 +1022,15 @@ fn governance_before(
 /// `withdraw`. Reverting somebody else's takes standing over whatever it
 /// touched — the scope a governance act named, or the scope of the commitment
 /// it introduced, or the canon itself when it named neither.
-fn may_revert(gov: &Canon, acts: &[Act], act: &Act, target: &ActId) -> bool {
+fn may_revert(gov: &Canon, acts: &[Act], act: &Act, target: &ActId) -> Result<bool, String> {
     let Some(t) = acts.iter().find(|a| a.id == *target) else {
         // A target this log does not carry is reported as dangling. Judging
         // it at the canon level is the conservative reading: an id nobody can
         // resolve is not a licence to delete it.
-        return gov.may_govern(&act.actor, None, act.ts_unix);
+        return Ok(gov.may_govern(&act.actor, None, act.ts_unix));
     };
     if t.actor == act.actor {
-        return true;
+        return Ok(true);
     }
     let scope = match &t.kind {
         ActKind::Grant { scope, .. }
@@ -1043,7 +1044,21 @@ fn may_revert(gov: &Canon, acts: &[Act], act: &Act, target: &ActId) -> bool {
         }
         _ => gov.scope_of(&t.id).cloned(),
     };
-    gov.may_govern(&act.actor, scope.as_ref(), act.ts_unix)
+    let room = placed_above(acts, act, scope.as_ref())?.or(scope);
+    Ok(gov.may_govern(&act.actor, room.as_ref(), act.ts_unix))
+}
+
+/// The room above `target`'s its author placed a removal in, if they did; refused when placed below or beside it.
+fn placed_above(acts: &[Act], act: &Act, target: Option<&Scope>) -> Result<Option<Scope>, String> {
+    let mut mine = acts.iter().filter(|s| s.actor == act.actor);
+    let placed = mine.find_map(|s| match &s.kind {
+        ActKind::Scoped { commitment, scope } if *commitment == act.id => Some(scope),
+        _ => None,
+    });
+    match placed {
+        Some(room) if room.over(target, true)? == Decides::Placed => Ok(Some(room.clone())),
+        _ => Ok(None),
+    }
 }
 
 /// Is this act its author placing their own commitment or question in a
@@ -1177,13 +1192,18 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
         let gov = governance_before(acts, i, &tombstoned, seed);
         // All or nothing. Half a revert would be an act whose effect nobody
         // could state, and the actor asked for one thing.
-        match targets.iter().find(|t| !may_revert(&gov, acts, act, t)) {
-            Some(t) => {
+        let refusal = |t: &ActId| match may_revert(&gov, acts, act, t) {
+            Ok(true) => None,
+            Ok(false) => Some(format!(
+                "{} reverted {t} without standing over it",
+                act.actor
+            )),
+            Err(why) => Some(why),
+        };
+        match targets.iter().find_map(refusal) {
+            Some(why) => {
                 in_seat[i] = false;
-                refused.push((
-                    act.id.clone(),
-                    format!("{} reverted {t} without standing over it", act.actor),
-                ));
+                refused.push((act.id.clone(), why));
             }
             None => tombstoned.extend(targets.iter().map(ActId::as_str)),
         }
@@ -1292,7 +1312,15 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
                 // somebody else's takes standing over it.
                 let own = by_id.get(target).is_some_and(|c| c.actor == act.actor)
                     || questions.get(target).is_some_and(|q| q.actor == act.actor);
-                let scope = canon.scope_of(target).cloned();
+                // Placed in a room above its target's, it is that room's alone; placed below or beside, refused.
+                let above = match placed_above(acts, act, canon.scope_of(target)) {
+                    Err(why) if !own => {
+                        canon.ungoverned.push((act.id.clone(), why));
+                        continue;
+                    }
+                    placed => placed.unwrap_or_default(),
+                };
+                let scope = above.clone().or_else(|| canon.scope_of(target).cloned());
                 // Without it, the retraction is put to the scope rather than
                 // refused, the way an add by a non-holder is: an agent that
                 // may propose a rule may propose taking one away, and the
@@ -1308,7 +1336,7 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
                     pending_retractions.push(Retraction {
                         act: act.id.clone(),
                         target: target.clone(),
-                        scope: None,
+                        scope: above,
                         actor: act.actor.clone(),
                         at: act.ts_unix,
                         rationale: rationale.clone(),
@@ -1503,7 +1531,7 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
         // commitment is judged in pass 4: an `add --scope` writes its
         // scope in the same second as the assert, and a retraction in that
         // second can sort ahead of it.
-        r.scope = canon.scope_of(&r.target).cloned();
+        r.scope = (r.scope.take()).or_else(|| canon.scope_of(&r.target).cloned());
         let p = crate::ratify::Proposal::new(&r.act, r.scope.as_ref(), r.at, &r.actor);
         r.verdict = canon.judge_retraction(&p, now);
         if let crate::ratify::Verdict::Ratified { since, .. } = r.verdict {
@@ -1583,10 +1611,11 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
     // positions, all folded above, and the clock. A supersession's effect —
     // retiring what it replaces — lands here, only once the replacement is
     // a rule; a proposal to replace a rule leaves the rule standing.
-    let supersedes: BTreeMap<&ActId, &Act> = acts
-        .iter()
-        .filter(|a| matches!(a.kind, ActKind::Supersede { .. }))
-        .map(|a| (&a.id, a))
+    let supersedes: BTreeMap<&ActId, &Vec<ActId>> = (acts.iter())
+        .filter_map(|a| match &a.kind {
+            ActKind::Supersede { old, .. } => Some((&a.id, old)),
+            _ => None,
+        })
         .collect();
     for id in &order {
         let Some(c) = by_id.get(id) else { continue };
@@ -1595,8 +1624,8 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
         }
         let status = match canon.ratify(c, now) {
             crate::ratify::Verdict::Ratified { .. } => {
-                if let Some(ActKind::Supersede { old, .. }) = supersedes.get(id).map(|a| &a.kind) {
-                    for o in old {
+                if let Some(old) = supersedes.get(id) {
+                    for o in old.iter() {
                         match (by_id.get_mut(o), questions.get_mut(o)) {
                             (Some(prev), _) => prev.status = Status::Superseded { by: id.clone() },
                             (None, Some(q)) => q.status = Status::Superseded { by: id.clone() },

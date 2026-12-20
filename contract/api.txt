@@ -45,6 +45,7 @@ export::Canon  fold::Canon
 export::Commitment  fold::Commitment
 export::Conflict  fold::Conflict
 export::Counted  fold::Counted
+export::Decides  scope::Decides
 export::Decision  policy::Decision
 export::Disposition  fold::Disposition
 export::Effect  projection::Effect
@@ -288,6 +289,7 @@ ratify::Ratify::prose  fn prose (& self) -> String
 ratify::Seat  # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Seat { Held , Open , Lacking , }
 ratify::Verdict  # [derive (Debug , Clone , PartialEq , Eq , Serialize)] # [serde (tag = "verdict" , rename_all = "snake_case")] pub enum Verdict { # [non_exhaustive] Ratified { since : i64 , how : String } , # [non_exhaustive] Proposed { needs : String } , # [non_exhaustive] Refused { at : i64 , by : String , why : String } , }
 ratify::personal_owner  fn personal_owner (_ : & Scope) -> Option < & str >
+scope::Decides  # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Decides { Placed , Target , Each , }
 scope::Grant  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] pub struct Grant { pub actor : String , pub scope : Scope , # [serde (default , skip_serializing_if = "Option::is_none")] pub horizon : Option < i64 > , pub granted_at : i64 , # [serde (default , skip_serializing_if = "Option::is_none")] pub withdrawn_at : Option < i64 > , pub act : ActId , }
 scope::Grant::held_at  fn held_at (& self , _ : i64) -> bool
 scope::Grant::lapsed  fn lapsed (& self , _ : i64) -> bool
@@ -298,6 +300,7 @@ scope::Scope::depth  fn depth (& self) -> usize
 scope::Scope::impl::TryFrom < String >  
 scope::Scope::impl::core :: fmt :: Display  
 scope::Scope::new  fn new (_ : & str) -> Option < Self >
+scope::Scope::over  fn over (& self , _ : Option < & Scope > , _ : bool) -> Result < Decides , String >
 scope::Scope::parent  fn parent (& self) -> Option < Self >
 scope::String::impl::From < Scope >  
 sign::Binding  # [derive (Debug , Clone , PartialEq , Eq)] pub struct Binding { pub actor : String , pub keys : Vec < Key > , pub acts : Vec < ActId > , pub contested : bool , }

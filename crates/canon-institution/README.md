@@ -49,7 +49,12 @@ blanket permission. Exit 2 is could-not-judge. Neither input is rewritten.
 ## Temporal admission
 
 V2 compares mechanical before/after facts to identify affected jurisdictions.
-Every required scope's procedure must carry the change. It captures the
+Every required scope's procedure must carry the change, except that a change
+placed in a scope covering another it affects (a removal is placed like a
+birth) is that scope's alone, a replacement placed below a rule it replaces
+is the higher scope's alone, and a removal placed below or beside its
+target's scope is refused as unsupported; both readings take the rule from
+`Scope::over` in canon-core. It captures the
 procedure and filing jurisdictions when a motion is submitted (its author's
 placement, written with it or later before anyone spoke to it; the motion is
 read from that placement, its procedure, electorate and any consent wait

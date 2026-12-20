@@ -69,7 +69,7 @@ use serde::{Deserialize, Serialize};
 use crate::fold::{Canon, Commitment};
 use crate::id::ActId;
 use crate::person::Person;
-use crate::scope::Scope;
+use crate::scope::{Decides, Scope};
 use crate::standing::Pull;
 
 const DAY: i64 = 86_400;
@@ -1101,7 +1101,15 @@ impl Canon {
 
     /// A commitment, as something put to its scope.
     pub fn proposal_of<'a>(&'a self, c: &'a Commitment) -> Proposal<'a> {
-        Proposal::new(&c.id, self.scope_of(&c.id), c.asserted_at, &c.actor)
+        // Placed below a rule it replaces, a replacement is that rule's room's to decide: the highest such room's.
+        let room = self.scope_of(&c.id);
+        let above = |o: &&ActId| {
+            room.is_some_and(|r| r.over(self.scope_of(o), false) == Ok(Decides::Target))
+        };
+        let highest = (c.replaces.iter().filter(above))
+            .min_by_key(|o| self.scope_of(o).map_or(0, Scope::depth));
+        let scope = highest.map_or(room, |o| self.scope_of(o));
+        Proposal::new(&c.id, scope, c.asserted_at, &c.actor)
     }
 
     /// Where this commitment stands under the ratification rule of its scope.
