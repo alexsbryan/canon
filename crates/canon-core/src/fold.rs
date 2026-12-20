@@ -293,6 +293,9 @@ pub struct Canon {
     /// into a verdict is policy's job, and the fold has no policy.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) positions: Vec<Stated>,
+    /// Positions a live reversal took back, with when: see [`crate::effects::taken_back`]. Never shown.
+    #[serde(skip)]
+    pub(crate) taken_back: Vec<(Stated, i64)>,
     /// The policies this canon decides under, by scope.
     ///
     /// In the ledger rather than beside it — see [`crate::ActKind::Policy`].
@@ -471,6 +474,7 @@ impl Canon {
             grants: Vec::new(),
             scopes: Vec::new(),
             positions: Vec::new(),
+            taken_back: Vec::new(),
             policies: Vec::new(),
             pending_policies: Vec::new(),
             rulings: Vec::new(),
@@ -685,23 +689,12 @@ impl Canon {
     /// their mind holds one position, not two.
     pub fn said_about(&self, about: &str) -> Vec<crate::standing::Position> {
         let mut said: Vec<&Stated> = Vec::new();
-        for (_, s) in self.people_on(about) {
+        let people = |s: &&Stated| s.about == about && crate::Person::of(&s.by).is_some();
+        for s in self.positions.iter().filter(people) {
             said.retain(|l| l.by != s.by);
             said.push(s);
         }
         said.into_iter().map(|s| s.position.clone()).collect()
-    }
-
-    /// Every position a person wrote about `about`, in fold order. The one
-    /// reading of "a person said so" that ratification and a live check share.
-    pub(crate) fn people_on<'a: 'b, 'b>(
-        &'a self,
-        about: &'b str,
-    ) -> impl Iterator<Item = (crate::Person<'a>, &'a Stated)> + 'b {
-        self.positions
-            .iter()
-            .filter(move |s| s.about == about)
-            .filter_map(|s| Some((crate::Person::of(&s.by)?, s)))
     }
 
     /// Is this subject unwritten on purpose?
@@ -1203,6 +1196,7 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
     let mut questions: BTreeMap<ActId, Question> = BTreeMap::new();
     let mut canon = Canon {
         ungoverned: refused,
+        taken_back: crate::effects::taken_back(acts, (&in_seat, &live), |i| acts[i].ts_unix),
         ..seeded(acts, seed)
     };
     let live_acts = || {

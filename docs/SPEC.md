@@ -285,6 +285,8 @@ originals. Resolving this by walking a sorted list is incorrect — acts
 routinely share a second, and an id tiebreak can order a `revert` ahead
 of the act it cancels. In-seat is rule 7: a `revert` of somebody else's
 act by a person without standing over it is recorded and has no effect.
+A dead position still counts toward what it helped settle before it was
+reverted (rule 6).
 
 **2. Introduce before applying.** Collect every commitment from `assert`
 and `supersede` first; only then apply status effects. Same reason.
@@ -413,6 +415,14 @@ and a repeated position counts once, from the first of the run. The
 proposal is read as these positions stood after each second somebody spoke,
 and settles at the first second it completes or is refused; a position after
 that is kept and changes nothing, as above.
+
+A `revert` of a position is a change of word too, and its form does not
+change the outcome: the position counts only up to the moment the `revert`
+was written, and that moment is read like a second somebody spoke. A
+proposal carried or refused before it stays carried or refused, from the
+same moment; one still pending no longer counts the position. Undoing a
+carried rule is a proposal of its own under the scope's procedure (a
+`retract` or a `supersede`), never one holder reverting their word.
 
 A `supersede` retires its targets only once the new commitment is
 `active`. A proposed replacement leaves the rule it would replace standing.

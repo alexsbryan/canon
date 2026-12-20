@@ -42,6 +42,16 @@ renames that heading to the version, and its section becomes the release notes
   whose date preceded the proposal (a clock running behind, or a backdated
   entry) counted as if said after it. A record with such a position reads
   differently; none of the records we could check has one.
+- Reverting a position no longer undoes a decision it helped settle, in
+  canon's own reading (`canon` and canon-core's fold) as in the institution
+  reader: both now read it by one rule. Under a joint rule, Dana's yes, then
+  Sam's, then Dana's undo of her yes used to send the rule back to proposed,
+  as if she had never said yes; now it stays a rule from Sam's yes, as after
+  a later no from her. A reverted position still counts toward nothing that
+  was pending when it was reverted. Taking back a settled rule is a
+  retraction or replacement under the room's procedure, not one member's
+  undo. A record in which nobody reverts a position reads as before; no
+  record we could check reverts one.
 - The institution reader admits a person's reversal of their own position
   on a proposal without asking anyone, as canon's fold does, and the
   position then counts toward nothing still pending. Before, the reversal

@@ -313,6 +313,33 @@ pub(crate) fn apply_selected(state: &mut Canon, act: &Act, at: i64) {
     }
 }
 
+/// Each position a live, admitted reversal took back, from the earliest such reversal: it counts toward nothing
+/// still pending then, and what it helped settle before stays settled (`Count::tally`). One record, one answer.
+pub(crate) fn taken_back<A: core::borrow::Borrow<Act>>(
+    acts: &[A],
+    (admitted, live): (&[bool], &[bool]),
+    at: impl Fn(usize) -> i64,
+) -> Vec<(crate::Stated, i64)> {
+    let undoes = |j: usize, id: &crate::ActId| match &acts[j].borrow().kind {
+        ActKind::Revert { targets, .. } => admitted[j] && live[j] && targets.contains(id),
+        _ => false,
+    };
+    let first = |i: usize| {
+        (0..acts.len())
+            .filter(|&j| undoes(j, &acts[i].borrow().id))
+            .map(&at)
+            .min()
+    };
+    // The position it stated is read by the one effect that states positions.
+    let stated = |i: usize| {
+        let mut said = Canon::empty();
+        apply_selected(&mut said, acts[i].borrow(), at(i));
+        said.positions.pop()
+    };
+    let dead = (0..acts.len()).filter(|&i| !live[i]);
+    dead.filter_map(|i| Some((stated(i)?, first(i)?))).collect()
+}
+
 /// An act is dead iff a live, admitted reversal targets it. References, not file
 /// position, determine the result: a same-second undo can sort before its target.
 pub(crate) fn liveness<A: core::borrow::Borrow<Act>>(

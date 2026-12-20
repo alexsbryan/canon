@@ -1054,9 +1054,14 @@ impl Canon {
         p: &Proposal,
         counts: impl Fn(&crate::fold::Stated) -> bool,
     ) -> Tally<'a> {
-        let mut said: Vec<(Person<'a>, &crate::fold::Stated)> = self
-            .people_on(p.id.as_str())
-            .filter(|(_, s)| answers(p, s) && counts(s))
+        // Each word as it stood when said: what it decided then, a later taking back leaves.
+        let stood = |s: &crate::fold::Stated, end: Option<i64>| end.is_none_or(|e| s.at < e);
+        let said = self
+            .words(p)
+            .into_iter()
+            .filter(|&(s, end)| stood(s, end) && counts(s));
+        let mut said: Vec<_> = said
+            .filter_map(|(s, _)| Some((Person::of(&s.by)?, s)))
             .collect();
         said.sort_by_key(|(_, s)| s.at);
         let mut t = Tally::default();
@@ -1067,6 +1072,13 @@ impl Canon {
             }
         }
         t
+    }
+
+    /// Every word answering `p`, and when it stopped counting: never, or when it was taken back.
+    fn words<'a>(&'a self, p: &Proposal) -> Vec<(&'a crate::fold::Stated, Option<i64>)> {
+        let kept = self.positions.iter().map(|s| (s, None));
+        let taken = self.taken_back.iter().map(|(s, end)| (s, Some(*end)));
+        kept.chain(taken).filter(|(s, _)| answers(p, s)).collect()
     }
 
     /// Where a proposal stands under a rule you name. What the
@@ -1278,19 +1290,23 @@ impl<'a, E: Electorate> Count<'a, E> {
     /// their yes, the proposer's own act included, and a yes takes back their
     /// no; saying the same again counts once, from when they first said it.
     /// A word counts only from someone holding the scope when they say it,
-    /// so a word from someone who no longer does takes nothing back.
+    /// so a word from someone who no longer does takes nothing back. A word
+    /// reverted counts until the revert, which turns like a change of word.
     fn tally(&self, p: &Proposal<'a>, after: Option<i64>, until: i64, implicit: bool) -> Tally<'a> {
         let mut t = Tally::default();
         if let Some(who) = self.1.holding(p.scope, p.actor, p.at).filter(|_| implicit) {
             t.say(who, true, p.at, "");
         }
-        let mut said: Vec<&crate::fold::Stated> = (self.0)
-            .positions
+        let mut said = self.0.words(p);
+        said.retain(|(s, _)| after.is_none_or(|a| s.at > a));
+        // A word taken back turns then: it counts until, and toward nothing still pending after.
+        let ends = said
             .iter()
-            .filter(|s| answers(p, s) && after.is_none_or(|a| s.at > a) && s.at <= until)
-            .collect();
-        said.sort_by_key(|s| s.at);
-        for s in said {
+            .filter_map(|(s, end)| end.filter(|e| s.at < *e && *e <= until));
+        t.turns.extend(ends);
+        said.retain(|(s, end)| s.at <= until && end.is_none_or(|e| until < e));
+        said.sort_by_key(|(s, _)| s.at);
+        for (s, _) in said {
             let Some(who) = self.1.holding(p.scope, &s.by, s.at) else {
                 continue;
             };
@@ -1300,6 +1316,7 @@ impl<'a, E: Electorate> Count<'a, E> {
         // By time, so "the n-th approval" means what it says. Stable, so
         // the proposer's own act stays ahead of anything in its second.
         t.approved.sort_by_key(|(_, at)| *at);
+        t.turns.sort_unstable();
         t
     }
 

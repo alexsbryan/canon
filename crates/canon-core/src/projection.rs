@@ -158,8 +158,11 @@ impl Projection {
                 .then(a.source.cmp(&b.source))
         });
         let acts: Vec<_> = ordered.iter().map(|e| sources[&e.source]).collect();
-        let live = crate::effects::liveness(&acts, &vec![true; acts.len()]);
+        let admitted = vec![true; acts.len()];
+        let live = crate::effects::liveness(&acts, &admitted);
         let mut state = Canon::empty();
+        state.taken_back =
+            crate::effects::taken_back(&acts, (&admitted, &live), |i| ordered[i].effective_at);
         // Birth before references within an equal-time batch. Later births may
         // not precede their selected structural effects (checked above).
         for (i, a) in acts.iter().enumerate().filter(|(i, _)| live[*i]) {

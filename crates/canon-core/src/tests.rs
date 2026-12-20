@@ -2665,6 +2665,65 @@ fn the_proposers_own_yes_is_taken_back_by_their_later_no() {
     assert!(needs.starts_with("1 more approval"), "{needs}");
 }
 
+fn take_back(word: &Act, ts: i64) -> Act {
+    let kind = ActKind::Revert {
+        targets: vec![word.id.clone()],
+        rationale: "changed my mind".into(),
+    };
+    Act::new(kind, ts, word.actor.as_str())
+}
+
+#[test]
+fn a_yes_taken_back_after_its_decision_settled_leaves_it_settled() {
+    // Both cooks, jointly: Dana's yes at 150 and Sam's at 160 carry it.
+    let (mut acts, pan) = four_cooks("joint:human:dana,human:sam");
+    let yes = approve_at(&pan, 150, "human:dana");
+    acts.extend([yes.clone(), approve_at(&pan, 160, "human:sam")]);
+    acts.push(take_back(&yes, 170));
+    let canon = Log::from_acts(acts).derive_at(1_000);
+    assert_eq!(canon.get(&pan).unwrap().status, Status::Active);
+    let v = canon.ratify(canon.get(&pan).unwrap(), 1_000);
+    assert!(
+        matches!(v, crate::ratify::Verdict::Ratified { since: 160, .. }),
+        "taking back a yes undoes nothing it settled: {v:?}"
+    );
+}
+
+#[test]
+fn a_yes_taken_back_while_its_proposal_is_pending_counts_toward_nothing() {
+    let (mut acts, pan) = four_cooks("joint:human:dana,human:sam");
+    let yes = approve_at(&pan, 150, "human:dana");
+    acts.extend([yes.clone(), take_back(&yes, 155)]);
+    acts.push(approve_at(&pan, 160, "human:sam"));
+    let needs = needs_of(&acts, &pan, "Dana's yes was taken back first");
+    assert_eq!(needs, "approval from human:dana");
+}
+
+#[test]
+fn a_no_after_a_joint_decision_settled_unmakes_nothing() {
+    let (mut acts, pan) = four_cooks("joint:human:dana,human:sam");
+    acts.push(approve_at(&pan, 150, "human:dana"));
+    acts.push(approve_at(&pan, 160, "human:sam"));
+    acts.push(object_at(&pan, 170, "human:dana", "changed my mind"));
+    assert_eq!(read_of(&acts, &pan), Status::Active);
+}
+
+#[test]
+fn an_approval_taken_back_after_a_retraction_took_effect_leaves_it_retracted() {
+    let mut acts = governed_house();
+    let rule = assert_at("Recycling out on Sunday night.", 100, "human:sam");
+    let kind = ActKind::Retract {
+        target: rule.id.clone(),
+        rationale: "duplicates the bins rule".into(),
+    };
+    let retract = Act::new(kind, 200, "agent:helper");
+    let yes = approve_at(&retract.id, 250, "human:sam");
+    acts.extend([rule.clone(), retract, yes.clone(), take_back(&yes, 300)]);
+    let canon = Log::from_acts(acts).derive_at(1_000);
+    let status = &canon.get(&rule.id).unwrap().status;
+    assert_eq!(*status, Status::Retracted { at: 250 });
+}
+
 #[test]
 fn twice_by_turnover_waits_for_someone_who_did_not_hold_the_kitchen_at_the_first_approval() {
     let mut acts = governed_house();
