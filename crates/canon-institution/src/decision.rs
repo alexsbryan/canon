@@ -22,10 +22,8 @@ pub(crate) fn resolve<'a>(
             Verdict::Ratified { since: at, .. } => since = since.max(*at),
         }
     }
-    (
-        status,
-        (status == AdmissionState::Admitted).then_some(since),
-    )
+    let since = (status == AdmissionState::Admitted).then_some(since);
+    (status, since)
 }
 
 /// `a` put to `scope`, from `at`.

@@ -25,10 +25,8 @@ struct Admission {
 }
 
 fn scope_of(canon: &Canon, target: &ActId) -> Result<Scope, String> {
-    canon
-        .scope_of(target)
-        .cloned()
-        .ok_or_else(|| format!("unscoped target {target}"))
+    let unscoped = || format!("unscoped target {target}");
+    canon.scope_of(target).cloned().ok_or_else(unscoped)
 }
 
 // Operation dispatch describes effects. It does not decide quorum or permissions.
@@ -44,9 +42,8 @@ fn effects(
     let mut scopes = BTreeSet::new();
     match &target.kind {
         K::Assert { .. } | K::Supersede { .. } => {
-            let c = basis
-                .get(&target.id)
-                .ok_or_else(|| format!("unknown commitment {}", target.id))?;
+            let unknown = || format!("unknown commitment {}", target.id);
+            let c = basis.get(&target.id).ok_or_else(unknown)?;
             if !(c.actor() == act.actor && matches!(c.status(), Status::Proposed { .. })) {
                 scopes.insert(scope_of(basis, &target.id)?);
             }
@@ -95,15 +92,13 @@ fn admit(
     evidence: &Canon,
     at: i64,
 ) -> Admission {
-    let requirements: Vec<_> = scopes
-        .into_iter()
-        .map(|scope| {
-            let rule = basis.ratification_for_at(Some(&scope), act.ts_unix);
-            let asked = crate::decision::asked(act, Some(&scope), act.ts_unix);
-            let verdict = evidence.ratify_under(rule, &asked, at);
-            Requirement { scope, verdict }
-        })
-        .collect();
+    let judged = |scope: Scope| {
+        let rule = basis.ratification_for_at(Some(&scope), act.ts_unix);
+        let asked = crate::decision::asked(act, Some(&scope), act.ts_unix);
+        let verdict = evidence.ratify_under(rule, &asked, at);
+        Requirement { scope, verdict }
+    };
+    let requirements: Vec<_> = scopes.into_iter().map(judged).collect();
     let status = crate::decision::resolve(requirements.iter().map(|r| &r.verdict), act.ts_unix).0;
     Admission {
         act: act.id.clone(),
@@ -121,19 +116,17 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
     let basis = Log::parse(basis_text).map_err(|e| e.to_string())?;
     let source = Log::parse(source_text).map_err(|e| e.to_string())?;
     let original: BTreeMap<_, _> = basis.acts().iter().map(|a| (a.id.clone(), a)).collect();
-    for act in basis.acts() {
-        if act.ts_unix > at || !source.acts().iter().any(|a| a == act) {
-            return Err(
-                "source must extend the complete basis, and basis must not be in the future".into(),
-            );
-        }
+    let extends = |a: &Act| a.ts_unix <= at && source.acts().contains(a);
+    if !basis.acts().iter().all(extends) {
+        return Err(
+            "source must extend the complete basis, and basis must not be in the future".into(),
+        );
     }
     // Verify against the complete source before any institutional filtering.
     let unverified = canon_core::sign::verify(source.acts()).unverified.len();
+    let failed = format!("{unverified} act(s) failed the record's signature checks");
     if unverified != 0 {
-        return Err(format!(
-            "{unverified} act(s) failed the record's signature checks"
-        ));
+        return Err(failed);
     }
     let new = |a: &&Act| !original.contains_key(&a.id) && a.ts_unix <= at;
     let requests: Vec<_> = source.acts().iter().filter(new).collect();
@@ -151,11 +144,10 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
     {
         return Err("new evidence changes the basis's constitution or electorate; establish a fresh basis first".into());
     }
-    let changes_phase = established.commitments().iter().any(|c| {
-        evidence.get(c.id()).is_some_and(|e| {
-            core::mem::discriminant(c.status()) != core::mem::discriminant(e.status())
-        })
-    });
+    let phase = |c: &canon_core::Commitment| core::mem::discriminant(c.status());
+    let moved =
+        |c: &canon_core::Commitment| evidence.get(c.id()).is_some_and(|e| phase(c) != phase(e));
+    let changes_phase = established.commitments().iter().any(moved);
     let mut admitted = basis.acts().to_vec();
     let mut admissions = Vec::new();
     for act in requests {
@@ -179,24 +171,21 @@ pub fn project(basis_text: &str, source_text: &str, at: i64) -> Result<Value, St
     if !projected.unverified().is_empty() {
         return Err("filtering changed signature/reference verification; this needs a lower projection seam".into());
     }
-    let admitted_ = |a: &&Admission| a.status == State::Admitted;
-    let accepted: BTreeSet<_> = admissions
-        .iter()
-        .filter(admitted_)
-        .map(|a| &a.act)
-        .collect();
+    let accepted = |a: &&Admission| a.status == State::Admitted;
+    let accepted: BTreeSet<_> = admissions.iter().filter(accepted).map(|a| &a.act).collect();
     let ungoverned = projected.ungoverned();
     if ungoverned.iter().any(|(id, _)| accepted.contains(id)) {
         return Err("an admitted request was rejected by canon's native fold; this needs a lower projection seam".into());
     }
     let mut state = serde_json::to_value(&projected).map_err(|e| e.to_string())?;
+    let entry = |c: &canon_core::Commitment| {
+        let scope = projected.scope_of(c.id());
+        json!({"id": c.id(), "text": c.text(), "status": c.status(), "actor": c.actor(), "scope": scope})
+    };
     state["commitments"] = json!(projected
         .commitments()
         .iter()
-        .map(|c| json!({
-            "id": c.id(), "text": c.text(), "status": c.status(), "actor": c.actor(),
-            "scope": projected.scope_of(c.id()),
-        }))
+        .map(entry)
         .collect::<Vec<_>>());
     Ok(json!({
         "interpretation": "shared-assent-v1", "boundary": "fixed-basis admission round", "at": at,

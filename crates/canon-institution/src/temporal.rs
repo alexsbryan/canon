@@ -97,6 +97,8 @@ struct Motion<'a> {
     /// The evidence last read, and how many effects there were then.
     seen: Option<(usize, Projection)>,
 }
+/// This interpretation's name: what a reading says produced it, and who refused what it couldn't place.
+const V2: &str = "shared-assent-v2";
 type Ids<'a> = BTreeMap<&'a ActId, &'a Act>;
 type Reading<T> = Result<T, String>;
 fn effect(source: &ActId, effective_at: i64) -> Effect {
@@ -318,8 +320,7 @@ fn settle(
             *read = effects.len();
             // A cancellation counts once live; what is live was selected, so is among `effects`.
             let cancels = |a: &&Act| targets(a).contains(&m.act.id) && evidence.is_live(&a.id);
-            let cancelled = ids.values().any(cancels);
-            if cancelled {
+            if ids.values().any(cancels) {
                 m.ready_after = at;
                 continue;
             }
@@ -365,7 +366,8 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         .partition(|e| e.effective_at <= arrangements.boundary);
     view(log, &effects, arrangements.boundary)?;
     let unknown = |id: &ActId| !log.acts().iter().any(|a| a.id == *id);
-    let later: BTreeMap<_, _> = (later.into_iter())
+    let later: BTreeMap<_, _> = later
+        .into_iter()
         .map(|e| (e.source, e.effective_at))
         .collect();
     if later.keys().any(unknown) {
@@ -417,6 +419,10 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     }
     settle((log, &ids), &mut motions, &mut effects, now)?;
     let state = view(log, &effects, now)?;
+    let refusal = |r: &Requirement| match &r.verdict {
+        Verdict::Refused { at, by, why, .. } => Some((*at, by.clone(), why.clone())),
+        _ => None,
+    };
     let mut pending = Vec::new();
     for m in &motions {
         if !is_birth(m.act) || effects.iter().any(|e| e.source == m.act.id) {
@@ -431,14 +437,8 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         let status = if let Some((_, e)) = cancel {
             Status::Retracted { at: e.effective_at }
         } else if let Some((at, by, why)) = (m.decision.requirements.iter())
-            .find_map(|r| match &r.verdict {
-                Verdict::Refused { at, by, why, .. } => Some((*at, by.clone(), why.clone())),
-                _ => None,
-            })
-            .or_else(|| {
-                let why = m.decision.unsupported.clone()?;
-                Some((m.act.ts_unix, "shared-assent-v2".into(), why))
-            })
+            .find_map(refusal)
+            .or_else(|| Some((m.act.ts_unix, V2.into(), m.decision.unsupported.clone()?)))
         {
             Status::Refused { at, by, why }
         } else {
@@ -446,20 +446,18 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
                 needs: "assent under the proposal's governing procedure".into(),
             }
         };
-        let text = match &m.act.kind {
-            K::Assert { text, .. } | K::Supersede { text, .. } => text,
-            _ => unreachable!(),
+        let (K::Assert { text, .. } | K::Supersede { text, .. }) = &m.act.kind else {
+            unreachable!()
         };
         pending.push(json!({"id":m.act.id, "text":text, "actor":m.act.actor, "status":status, "scope":state.scope_of(&m.act.id), "asserted_at":m.act.ts_unix}));
     }
     let waiting = (motions.iter()).filter(|m| m.decision.status == State::Proposed);
     let asked = waiting.flat_map(|m| m.rules.iter().map(|(_, r)| (r, m.decision.filed)));
-    let next = (asked.flat_map(|(r, at)| waits(r, at, &effects)))
-        .filter(|t| *t > now)
-        .min();
+    let next = asked.flat_map(|(r, at)| waits(r, at, &effects));
+    let next = next.filter(|t| *t > now).min();
     let manifest = serde_json::to_string(arrangements).expect("arrangements serialize");
     Ok(Institution {
-        interpretation: "shared-assent-v2",
+        interpretation: V2,
         at: now,
         source_sha256: canon_core::id::digest_hex(log.render().as_bytes()),
         arrangements_sha256: canon_core::id::digest_hex(manifest.as_bytes()),
@@ -514,11 +512,10 @@ pub fn adopted(acts: &[Act], stated: &[Act], scope: &Scope, at: i64) -> Reading<
         return Ok(Adopted::Not { next: next.min() });
     };
     effects.push(effect(&start, boundary));
-    let pending = Vec::new();
     let arrangements = Arrangements {
         boundary,
         effects,
-        pending,
+        pending: Vec::new(),
     };
     let log = Log::from_acts(all.iter().filter(counted).cloned().collect());
     let read = interpret(&log, &arrangements, at)?;
