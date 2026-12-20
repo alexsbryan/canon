@@ -1005,10 +1005,7 @@ fn governance_before(
                 ..
             } => apply_grant(&mut gov, act, holder, scope, *horizon),
             ActKind::Withdraw { holder, scope, .. } => apply_withdraw(&mut gov, act, holder, scope),
-            ActKind::Scoped { commitment, scope } => {
-                gov.scopes.retain(|(id, _)| id != commitment);
-                gov.scopes.push((commitment.clone(), scope.clone()));
-            }
+            ActKind::Scoped { .. } => crate::effects::apply_selected(&mut gov, act, act.ts_unix),
             _ => {}
         }
     }
@@ -1359,13 +1356,6 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
                 scope,
                 ..
             } => apply_withdraw(&mut canon, act, actor, scope),
-            ActKind::Scoped { commitment, scope } => {
-                canon.scopes.retain(|(id, _)| id != commitment);
-                canon.scopes.push((commitment.clone(), scope.clone()));
-            }
-            ActKind::Position { .. } => {
-                crate::effects::apply_selected(&mut canon, act, act.ts_unix)
-            }
             ActKind::Policy { text, rule, scope } => {
                 if !gate(&mut canon, act, scope.as_ref(), || {
                     format!(
@@ -1469,6 +1459,9 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
                 crate::effects::apply_selected(&mut canon, act, act.ts_unix);
             }
             ActKind::Adopt { .. }
+            | ActKind::Scoped { .. }
+            | ActKind::Position { .. }
+            | ActKind::Annotation { .. }
             | ActKind::Silence { .. }
             | ActKind::DrawCommit { .. }
             | ActKind::DrawSecret { .. }
@@ -1493,9 +1486,6 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
             // act decides which of its actor's acts reach this loop, and
             // nothing inside it.
             ActKind::Key { .. } => {}
-            ActKind::Annotation { kind, .. } => {
-                canon.carried.push((act.id.clone(), kind.clone()));
-            }
             ActKind::Assert { .. } | ActKind::Revert { .. } | ActKind::Question { .. } => {}
         }
     }
@@ -1510,15 +1500,8 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
         // scope in the same second as the assert, and a retraction in that
         // second can sort ahead of it.
         r.scope = canon.scope_of(&r.target).cloned();
-        r.verdict = canon.judge_retraction(
-            &crate::ratify::Proposal {
-                id: &r.act,
-                scope: r.scope.as_ref(),
-                at: r.at,
-                actor: &r.actor,
-            },
-            now,
-        );
+        let p = crate::ratify::Proposal::new(&r.act, r.scope.as_ref(), r.at, &r.actor);
+        r.verdict = canon.judge_retraction(&p, now);
         if let crate::ratify::Verdict::Ratified { since, .. } = r.verdict {
             match (by_id.get_mut(&r.target), questions.get_mut(&r.target)) {
                 (Some(c), _) => c.status = Status::Retracted { at: since },
@@ -1537,12 +1520,7 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
     // already-judged entries, so a change never governs itself, and pushed
     // only once its verdict is known.
     for mut r in pending_rules {
-        let p = crate::ratify::Proposal {
-            id: &r.act,
-            scope: r.scope.as_ref(),
-            at: r.at,
-            actor: &r.actor,
-        };
+        let p = crate::ratify::Proposal::new(&r.act, r.scope.as_ref(), r.at, &r.actor);
         let under = canon.ratification_for_at(p.scope, p.at).clone();
         r.verdict = canon.ratify_under(&under, &p, now);
         r.under = under;
@@ -1565,12 +1543,7 @@ fn fold(acts: &[Act], now: i64, seed: &crate::ratify::Personal) -> Canon {
     // knob renders exactly as it did.
     let mut in_force: Vec<(usize, i64, Adopted)> = Vec::new();
     for (i, mut pol) in written_policies.into_iter().enumerate() {
-        let p = crate::ratify::Proposal {
-            id: &pol.act,
-            scope: pol.scope.as_ref(),
-            at: pol.at,
-            actor: &pol.actor,
-        };
+        let p = crate::ratify::Proposal::new(&pol.act, pol.scope.as_ref(), pol.at, &pol.actor);
         let under = canon.ratification_for_at(p.scope, p.at).clone();
         let waits = canon.governs_at(p.scope, p.at) == crate::ratify::Governs::All
             && under != crate::ratify::Ratify::Standing;

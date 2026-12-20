@@ -729,6 +729,17 @@ pub struct Proposal<'a> {
     pub actor: &'a str,
 }
 
+impl<'a> Proposal<'a> {
+    pub(crate) fn new(id: &'a ActId, scope: Option<&'a Scope>, at: i64, actor: &'a str) -> Self {
+        Self {
+            id,
+            scope,
+            at,
+            actor,
+        }
+    }
+}
+
 /// Whether `s` answers `p`: said about it, and no earlier than it was put. A word dated before its proposal is no
 /// answer to it, whoever reads the count.
 fn answers(p: &Proposal, s: &crate::fold::Stated) -> bool {
@@ -1104,12 +1115,7 @@ impl Canon {
 
     /// A commitment, as something put to its scope.
     pub fn proposal_of<'a>(&'a self, c: &'a Commitment) -> Proposal<'a> {
-        Proposal {
-            id: &c.id,
-            scope: self.scope_of(&c.id),
-            at: c.asserted_at,
-            actor: &c.actor,
-        }
+        Proposal::new(&c.id, self.scope_of(&c.id), c.asserted_at, &c.actor)
     }
 
     /// Where this commitment stands under the ratification rule of its scope.

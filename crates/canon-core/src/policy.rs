@@ -446,28 +446,21 @@ impl Policy for Rule {
             }
             Self::Consent => {
                 let objections = standing.against().count();
-                if objections > 0 {
-                    Decision {
-                        outcome: Outcome::Conflicts,
-                        authority: Authority::Refuse,
-                        because: format!(
-                            "consent: {objections} reasoned objection(s); one is enough"
-                        ),
-                    }
+                let (outcome, authority, because) = if objections > 0 {
+                    let why = format!("consent: {objections} reasoned objection(s); one is enough");
+                    (Outcome::Conflicts, Authority::Refuse, why)
                 } else if standing.positions.is_empty() {
-                    Decision {
-                        outcome: Outcome::Unaddressed,
-                        authority: Authority::ActAndNotify,
-                        because: "consent: nothing bears on it and nobody objected, \
-                                  but nobody looked either"
-                            .into(),
-                    }
+                    let why = "consent: nothing bears on it and nobody objected, \
+                               but nobody looked either";
+                    (Outcome::Unaddressed, Authority::ActAndNotify, why.into())
                 } else {
-                    Decision {
-                        outcome: Outcome::Supported,
-                        authority: Authority::Act,
-                        because: "consent: no objection".into(),
-                    }
+                    let why = "consent: no objection";
+                    (Outcome::Supported, Authority::Act, why.into())
+                };
+                Decision {
+                    outcome,
+                    authority,
+                    because,
                 }
             }
             Self::Threshold { against } => {
@@ -508,17 +501,13 @@ impl Policy for Rule {
                 }
                 let clears =
                     (toward as u64) * (*denominator as u64) >= (total as u64) * (*numerator as u64);
+                let (outcome, authority) = match clears {
+                    true => (Outcome::Supported, Authority::Act),
+                    false => (Outcome::Conflicts, Authority::Refuse),
+                };
                 Decision {
-                    outcome: if clears {
-                        Outcome::Supported
-                    } else {
-                        Outcome::Conflicts
-                    },
-                    authority: if clears {
-                        Authority::Act
-                    } else {
-                        Authority::Refuse
-                    },
+                    outcome,
+                    authority,
                     because: format!(
                         "supermajority: {toward}/{total} toward, {numerator}/{denominator} needed"
                     ),
@@ -554,8 +543,7 @@ impl Policy for Rule {
                 let mine = attrs.actor.as_deref().is_some_and(|a| holders.contains(&a));
                 let authority = match (mine, outcome) {
                     (true, Outcome::Supported) => Authority::Act,
-                    (true, _) => Authority::AskOne,
-                    (false, _) => Authority::AskOne,
+                    _ => Authority::AskOne,
                 };
                 Decision {
                     outcome,
