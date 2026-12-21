@@ -474,12 +474,7 @@ fn key(actor: &str) -> Option<String> {
 impl Reader<'_> {
     fn answers(&self, a: &Act, since: i64) -> Vec<Stated> {
         let about = |s: &&Stated| s.about == a.id.as_str() && s.at >= since;
-        self.base
-            .positions()
-            .iter()
-            .filter(about)
-            .cloned()
-            .collect()
+        Vec::from_iter(self.base.positions().iter().filter(about).cloned())
     }
     fn screened(&self, p: &Put, all: &[Put], past: &[Decision]) -> Result<Settled, Outcome> {
         let (a, t) = (p.act, p.filed);
@@ -770,10 +765,7 @@ pub fn read<'a>(
             })
             .collect()
     };
-    for p in puts
-        .iter()
-        .filter(|p| !matches!(p.kind, Kind::Placed { .. }))
-    {
+    for p in (puts.iter()).filter(|p| !matches!(p.kind, Kind::Placed { .. })) {
         let at = placings_of(p.act);
         if !at.iter().all(|(_, s)| p.scope.as_ref() == Some(*s)) {
             misplace(&mut misplaced, p.act, &at);
