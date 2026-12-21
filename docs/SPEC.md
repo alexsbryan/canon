@@ -448,9 +448,11 @@ proposed or refused decides nothing. `governs` resolves like the rule it
 sits on, deepest scope first, so a scope's own ratification act can set it
 for that scope alone.
 
-**7. Governing takes standing.** A `grant`, `withdraw` of somebody else,
-`policy` or `ratification` act whose actor does not hold standing over the
-scope it names — or over the scope above it — is recorded and NOT applied.
+**7. Governing takes standing.** A `policy` or `ratification` act whose
+actor does not hold standing over the scope it names — or over the scope
+above it — is recorded and NOT applied. A `grant`, or a `withdraw` of
+somebody else, takes standing over the room that made the scope it names:
+the scope above it, or a top scope itself (see "Who holds a room", below).
 So is a ruling on the record by somebody without standing over what it
 touches: `accept` or `dismiss` over a pair, or `decided` by somebody with
 no standing in the canon at all. The act stays in the log, flagged, and
@@ -501,9 +503,10 @@ tomb-stone is as much a governance move as the act it covers: gating who may
 *write* a grant while leaving who may *delete* one open is not a gate,
 because a stranger who reverts every grant leaves a canon nobody holds, and
 a canon nobody holds is open. Reverting your own act is always yours.
-Reverting somebody else's takes standing over what it touched — the scope a
-governance act named, the scope of the commitment it introduced, else the
-canon — and a `revert` naming several targets applies to all of them or to
+Reverting somebody else's takes standing over what it touched — for a
+`grant` or `withdraw`, the room that made the scope it named; the scope
+another governance act named; the scope of the commitment it introduced;
+else the canon — and a `revert` naming several targets applies to all of them or to
 none. It is judged against the standing that stood when the revert was
 written, so a grant deleted today does not retroactively unseat what was
 done under it.
@@ -523,6 +526,17 @@ rule of a scope above it by its own decision, and the scope above may move
 its own rule down. The canon as a whole is above every scope, so a canon-wide
 rule replaced from a scope is judged by the canon-wide rule, and a removal of
 one is not placed. No scope covers a person's own but their own.
+
+**Who holds a room is decided by the room that made it.** A `grant` of a
+scope, a `withdraw` of somebody else from it, and a `revert` of either are
+decided by the scope directly above it, never by the scope itself: holding
+`house.disputes` is not enough to give it to someone or take it from
+someone, and holding `house` is. A top scope was made by its founding: its
+founding grants and the ratification rule it adopted under them are its
+charter, so its own standing and rule decide who holds it, as before. A
+person's own scope is unchanged: only its owner. A reader that judges
+grants as proposals puts them to that scope's ratification rule and its
+holders; the scope a grant names keeps deciding what is placed in it.
 
 **8. A schedule is a query, not an act.** There is no op that records a turn
 taken, and there must not be one. Given a scope's `allot`, the grants held at

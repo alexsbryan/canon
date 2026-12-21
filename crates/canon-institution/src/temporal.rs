@@ -175,7 +175,8 @@ fn jurisdictions(before: &Projection, after: &Projection) -> BTreeSet<Option<Sco
     let commitments = changed(before.commitments(), after.commitments());
     let mut scopes: BTreeSet<_> = commitments.map(scope).collect();
     scopes.extend(changed(before.bindings(), after.bindings()).map(|(_, s)| Some(s.clone())));
-    scopes.extend(changed(before.grants(), after.grants()).map(|g| Some(g.scope.clone())));
+    // Who holds a room is for the room that made it: the room above, or a top room itself (Scope::given_by).
+    scopes.extend(changed(before.grants(), after.grants()).map(|g| Some(g.scope.given_by())));
     scopes.extend(changed(before.ratifications(), after.ratifications()).map(|r| r.scope.clone()));
     scopes.extend(changed(before.policies(), after.policies()).map(|p| p.scope.clone()));
     scopes

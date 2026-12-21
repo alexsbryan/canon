@@ -1074,12 +1074,10 @@ fn requests<'a>(
     log.acts().iter().filter(refused).filter_map(ask).collect()
 }
 
-/// Who can say yes to a request over `area`, as a reader names them.
+/// Who can say yes to a request over `area`, as a reader names them: whoever holds the room that gives it.
 fn deciders(canon: &canon_core::Canon, area: &Scope) -> String {
-    let who: Vec<&str> = canon
-        .who_decides(area, store::now())
-        .iter()
-        .map(|g| g.actor.as_str())
+    let who: Vec<&str> = (canon.holders_at(Some(&area.given_by()), store::now()))
+        .into_iter()
         .collect();
     match who.is_empty() {
         true => format!("whoever is in charge of {area}"),
@@ -1130,11 +1128,7 @@ pub fn answer_request(
             a.id
         )));
     }
-    if !canon
-        .who_decides(area, store::now())
-        .iter()
-        .any(|g| g.actor == me)
-    {
+    if !canon.may_govern(&me, Some(&area.given_by()), store::now()) {
         let who = deciders(canon, area);
         return Some(fail(format!(
             "{} asks for {holder} to be put in charge of {area}; only someone in charge of it can say yes: {who}",

@@ -9,6 +9,21 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Before you upgrade
 
+- Who holds a room is decided by the room that made it. A grant of a room
+  inside another, a withdrawal of someone else from it, and an undo of
+  either now take the room above: holding `house.disputes` no longer lets
+  you give it to someone or take it from them, and holding `house` does.
+  Before, the room decided for itself, so a room that decided by one
+  member's word could be handed on, or a co-holder removed, by that word.
+  This holds in canon's own reading (`canon` and canon-core's fold, by
+  standing over the room above) and in the optional institution reader (by
+  the room above's procedure and members). A top room was made by its
+  founding and still decides who holds it by its own procedure, and a
+  person's own room is still theirs alone. `canon approve` on a request for
+  a seat asks, and names, whoever holds the room above. Every record we
+  could check reads as before; two grants in one record that took before
+  anyone held anything now name the room above in their "applied while
+  open" note.
 - The optional institution reader (`canon-institution`, `interpret` and
   `--arrangements`) lets a group take back a role it gave, by the room's own
   procedure. A change that would end someone's standing, such as a

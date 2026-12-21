@@ -167,9 +167,13 @@ the room's holders have no separate say. A room never ends a rule of a room
 above it by its own decision: a replacement placed below the rule it
 replaces goes to the room above, which may move its own rule down, and a
 removal placed below or beside its rule's room is refused, with the room to
-place it in. A group can take back a role it gave: a withdrawal of
-someone's seat is decided by the people who would hold that room without
-it, under the room's procedure, so the holder's no counts as one member's.
+place it in. Who holds a room is decided by the room that made it: a seat
+in a room inside another is given and taken back by the room above, under
+its procedure and by its members, never by the room's own procedure, so a
+room that decides by one member's word cannot hand itself on by that word.
+A top room was made by its founding, so its own procedure decides who holds
+it. A group can take back a role it gave, and the holder's standing in the
+room being taken back never counts toward the decision.
 Anyone can step down from a seat on their own, and a room named for a
 person stays theirs. Changes to the decision procedure use the old procedure;
 already-filed requests keep their original requirements. The

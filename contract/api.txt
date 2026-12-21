@@ -297,6 +297,7 @@ scope::Scope  # [derive (Debug , Clone , PartialEq , Eq , PartialOrd , Ord , Has
 scope::Scope::as_str  fn as_str (& self) -> & str
 scope::Scope::covers  fn covers (& self , _ : & Scope) -> bool
 scope::Scope::depth  fn depth (& self) -> usize
+scope::Scope::given_by  fn given_by (& self) -> Self
 scope::Scope::impl::TryFrom < String >  
 scope::Scope::impl::core :: fmt :: Display  
 scope::Scope::new  fn new (_ : & str) -> Option < Self >

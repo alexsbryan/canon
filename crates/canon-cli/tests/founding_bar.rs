@@ -482,6 +482,38 @@ fn a_give_from_someone_not_in_charge_is_a_request_the_holder_can_approve() {
     assert!(grant.contains("\"actor\":\"human:mira\""), "{grant}");
 }
 
+/// Plant: approve asking who is in charge of the room itself; Kim, who holds the kitchen, then writes a give the fold
+/// refuses.
+#[test]
+fn a_request_for_a_room_goes_to_the_room_above_it() {
+    let canon = scratch("room-request").join(".canon");
+    assert_eq!(
+        canon_as(&canon, "human:mira", &["init", "--profile", "house"]).0,
+        0
+    );
+    tick();
+    let (code, out) = canon_as(
+        &canon,
+        "human:mira",
+        &["give", "human:kim", "house.kitchen"],
+    );
+    assert_eq!(code, 0, "{out}");
+    tick();
+    let (code, out) = canon_as(
+        &canon,
+        "human:kim",
+        &["give", "human:priya", "house.kitchen"],
+    );
+    assert_eq!(code, 1, "{out}");
+    assert!(flat(&out).contains("a request to human:mira"), "{out}");
+    let ask = id_of(&out);
+    let (code, out) = canon_as(&canon, "human:kim", &["approve", &ask]);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.contains("can say yes: human:mira"), "{out}");
+    let (code, out) = canon_as(&canon, "human:mira", &["approve", &ask]);
+    assert_eq!(code, 0, "{out}");
+}
+
 #[test]
 fn add_keeps_why_it_is_a_rule_and_where_it_came_from() {
     // Sam's two asks in the guests and quiet scenes: the reason at the

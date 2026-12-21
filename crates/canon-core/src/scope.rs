@@ -88,6 +88,16 @@ impl Scope {
         }
     }
 
+    /// The room that decides who holds this one: the room that made it. A room inside another was made by the room
+    /// above it, which decides, never the room's own procedure. A top room was made by its founding, so its own
+    /// procedure, adopted under that founding, decides. A person's own room stays theirs.
+    pub fn given_by(&self) -> Self {
+        match crate::ratify::personal_owner(self) {
+            Some(_) => self.clone(),
+            None => self.parent().unwrap_or_else(|| self.clone()),
+        }
+    }
+
     /// The scope one level up, if any.
     pub fn parent(&self) -> Option<Self> {
         self.0.rsplit_once('.').map(|(head, _)| Self(head.into()))

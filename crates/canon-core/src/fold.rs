@@ -944,12 +944,13 @@ fn apply_grant(
     scope: &crate::scope::Scope,
     horizon: Option<i64>,
 ) {
-    // Granting standing over a scope takes standing over it or over the
-    // scope above. The first grant in an ungoverned canon is the bootstrap
-    // and is open.
-    if !gate(canon, act, Some(scope), || {
+    // Granting standing over a room takes standing over the room that made it
+    // (Scope::given_by): the room above, or a top room itself. The first grant
+    // in an ungoverned canon is the bootstrap and is open.
+    let room = scope.given_by();
+    if !gate(canon, act, Some(&room), || {
         format!(
-            "{} put {holder} in charge of {scope} without being in charge of it",
+            "{} put {holder} in charge of {scope}, which only {room} gives",
             act.actor
         )
     }) {
@@ -966,11 +967,12 @@ fn apply_grant(
 /// A `withdraw` act applied, or recorded in `ungoverned`. See [`apply_grant`].
 fn apply_withdraw(canon: &mut Canon, act: &Act, holder: &str, scope: &crate::scope::Scope) {
     // Stepping back yourself is always yours to do. Standing somebody else
-    // down takes standing over the scope.
+    // down takes standing over the room that made it, as a grant does.
+    let room = scope.given_by();
     if act.actor != *holder
-        && !gate(canon, act, Some(scope), || {
+        && !gate(canon, act, Some(&room), || {
             format!(
-                "{} took {holder} off {scope} without being in charge of it",
+                "{} took {holder} off {scope}, which only {room} gives",
                 act.actor
             )
         })
@@ -1020,8 +1022,9 @@ fn governance_before(
 ///
 /// Reverting your own is always yours, exactly as with `retract` and
 /// `withdraw`. Reverting somebody else's takes standing over whatever it
-/// touched — the scope a governance act named, or the scope of the commitment
-/// it introduced, or the canon itself when it named neither.
+/// touched — the room that made the room a grant or withdrawal named, the
+/// scope another governance act named, or the scope of the commitment it
+/// introduced, or the canon itself when it named neither.
 fn may_revert(gov: &Canon, acts: &[Act], act: &Act, target: &ActId) -> Result<bool, String> {
     let Some(t) = acts.iter().find(|a| a.id == *target) else {
         // A target this log does not carry is reported as dangling. Judging
@@ -1033,9 +1036,8 @@ fn may_revert(gov: &Canon, acts: &[Act], act: &Act, target: &ActId) -> Result<bo
         return Ok(true);
     }
     let scope = match &t.kind {
-        ActKind::Grant { scope, .. }
-        | ActKind::Withdraw { scope, .. }
-        | ActKind::Scoped { scope, .. }
+        ActKind::Grant { scope, .. } | ActKind::Withdraw { scope, .. } => Some(scope.given_by()),
+        ActKind::Scoped { scope, .. }
         | ActKind::Allot { scope, .. }
         | ActKind::Allocation { scope, .. } => Some(scope.clone()),
         ActKind::Policy { scope, .. } | ActKind::Ratification { scope, .. } => scope.clone(),

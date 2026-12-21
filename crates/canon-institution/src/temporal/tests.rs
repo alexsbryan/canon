@@ -1216,26 +1216,22 @@ fn a_persons_own_room_stays_theirs_and_they_can_step_down_from_it() {
     assert!(!holds(&read, K, K));
 }
 
-/// Plant: `ended` naming nothing; the operator room's electorate is then Kim and Lee, and Kim's no refuses it.
+/// Plants: each room asked itself (Lee's operator room then waits), and `ended` naming nothing (Kim then counts in the
+/// club). The rooms under the club were made by it, so the club alone is asked, of Ada and Ben, without Kim.
 #[test]
-fn taking_back_a_wider_room_asks_each_covered_room_without_its_holder() {
+fn taking_back_a_wider_room_asks_the_room_that_made_each_without_its_holder() {
     let rooms = [hold(K, "club.operator"), hold("human:lee", "club.operator")];
     let back = take(K, "club", 10, B);
-    let mut said = vec![back.clone(), object(&back.id, K, 11), vote(&back.id, A, 12)];
-    let waiting = club_with(&rooms, said.clone(), 15);
-    let asked: Vec<_> = (receipt(&waiting, &back.id).requirements.iter())
+    let said = vec![back.clone(), object(&back.id, K, 11), vote(&back.id, A, 12)];
+    let read = club_with(&rooms, said, 20);
+    let asked: Vec<_> = (receipt(&read, &back.id).requirements.iter())
         .map(|r| (r.scope.as_ref().unwrap().as_str(), &r.verdict))
         .collect();
-    assert!(matches!(
-        asked[..],
-        [
-            ("club", Verdict::Ratified { .. }),
-            ("club.operator", Verdict::Proposed { .. })
-        ]
-    ));
-    said.push(vote(&back.id, "human:lee", 16));
-    let read = club_with(&rooms, said, 20);
-    assert_eq!(receipt(&read, &back.id).effective_at(), Some(16));
+    assert!(
+        matches!(asked[..], [("club", Verdict::Ratified { how, .. })] if how.starts_with("2 of the 2 ")),
+        "{asked:?}"
+    );
+    assert_eq!(receipt(&read, &back.id).effective_at(), Some(12));
     assert!(!holds(&read, K, "club") && !holds(&read, K, "club.operator"));
 }
 
@@ -1588,4 +1584,116 @@ fn a_removal_placed_in_its_targets_room_reads_as_an_unplaced_one() {
     let unplaced = reading(nest(&unplaced));
     assert_eq!(unplaced, reading(nest(&placed)));
     assert_eq!(unplaced.0, (true, true));
+}
+
+// Who holds a room is decided by the room that made it. The fixture's `club.disputes` decides by Mo's assent alone; the
+// club, which made it, decides by most of Ada and Ben; the club was made by its founding and decides who holds it.
+fn give(holder: &str, room: &str, at: i64, by: &str) -> Act {
+    let scope = Scope::new(room).unwrap();
+    let kind = ActKind::Grant {
+        holder: holder.into(),
+        scope,
+        horizon: None,
+        rationale: String::new(),
+    };
+    act(kind, at, by)
+}
+impl Nest {
+    /// Whether `who` holds `room` at 20 in this reading, and in the fold.
+    fn holds(&self, who: &str, room: &str) -> (bool, bool) {
+        let live = |g: &Grant| g.actor == who && g.scope.as_str() == room && g.held_at(20);
+        (
+            self.read.projection().grants().iter().any(live),
+            self.fold.grants().iter().any(live),
+        )
+    }
+}
+
+/// Plant: today's readers, which judge a grant of a room by its own procedure (Mo's yes) and by standing in it.
+#[test]
+fn a_room_is_given_by_the_room_that_covers_it_never_by_its_own_procedure() {
+    let mine = give(ZED, "club.disputes", 10, MO);
+    let alone = nest(&[mine.clone(), vote(&mine.id, MO, 11)]);
+    assert_eq!(
+        alone.holds(ZED, "club.disputes"),
+        (false, false),
+        "Mo alone cannot give his room"
+    );
+    let club = give(ZED, "club.disputes", 10, A);
+    let said = [club.clone(), vote(&club.id, A, 11), vote(&club.id, B, 12)];
+    assert_eq!(
+        nest(&said).holds(ZED, "club.disputes"),
+        (true, true),
+        "the club can, without Mo"
+    );
+}
+
+/// Plant: today's readers, where Mo's room takes Zed back on Mo's word alone.
+#[test]
+fn a_room_is_taken_back_by_the_room_that_covers_it_never_by_its_own_procedure() {
+    let club = give(ZED, "club.disputes", 5, A);
+    let given = [club.clone(), vote(&club.id, A, 5), vote(&club.id, B, 5)];
+    let mine = take(ZED, "club.disputes", 10, MO);
+    let mut later: Vec<_> = given
+        .iter()
+        .cloned()
+        .chain([mine.clone(), vote(&mine.id, MO, 11)])
+        .collect();
+    assert_eq!(
+        nest(&later).holds(ZED, "club.disputes"),
+        (true, true),
+        "Mo alone cannot take it back"
+    );
+    let back = take(ZED, "club.disputes", 13, B);
+    later.extend([back.clone(), vote(&back.id, A, 14), vote(&back.id, B, 14)]);
+    assert_eq!(
+        nest(&later).holds(ZED, "club.disputes"),
+        (false, false),
+        "the club can"
+    );
+}
+
+/// Plant: a whole-canon reading of who holds a top room, which this reader refuses as unsupported. A top room was made
+/// by its founding, so its own procedure, adopted under that founding, decides who holds it, in both readers.
+#[test]
+fn a_top_room_is_given_by_its_own_founding_procedure() {
+    let grant = give(ZED, "club", 10, B);
+    let n = nest(&[
+        grant.clone(),
+        vote(&grant.id, A, 11),
+        vote(&grant.id, B, 11),
+    ]);
+    assert_eq!(n.refused(&grant.id), (None, None));
+    assert_eq!(n.holds(ZED, "club"), (true, true));
+}
+
+/// Plant: the wider withdrawal judged by each room's own procedure: Kim's own yes in the operator room's then counts.
+#[test]
+fn taking_back_a_room_and_the_rooms_it_covers_asks_each_covering_room_without_its_holder() {
+    let rooms = [
+        hold(K, "club.operator"),
+        hold(K, "club.operator.night"),
+        hold("human:lee", "club.operator"),
+    ];
+    let back = take(K, "club.operator", 10, B);
+    let mut said = vec![back.clone(), object(&back.id, K, 11), vote(&back.id, A, 12)];
+    let waiting = club_with(&rooms, said.clone(), 15);
+    let asked: Vec<_> = (receipt(&waiting, &back.id).requirements.iter())
+        .map(|r| (r.scope.as_ref().unwrap().as_str(), &r.verdict))
+        .collect();
+    assert!(
+        matches!(
+            asked[..],
+            [
+                ("club", Verdict::Ratified { .. }),
+                ("club.operator", Verdict::Proposed { .. })
+            ]
+        ),
+        "{asked:?}"
+    );
+    said.push(vote(&back.id, "human:lee", 16));
+    let read = club_with(&rooms, said, 20);
+    assert_eq!(receipt(&read, &back.id).effective_at(), Some(16));
+    assert!(!holds(&read, K, "club.operator") && !holds(&read, K, "club.operator.night"));
+    assert!(holds(&read, K, "club"), "only the role is taken back");
 }

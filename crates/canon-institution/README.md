@@ -74,11 +74,14 @@ unpassable decision. An adopted agent proposal does not remain the agent's to
 repeal. Own pending cancellation, own resignation and taking back your own
 position by reverting it are explicit profile choices: a reverted position is
 admitted unasked and counts toward nothing still pending, while a decision it
-helped settle stands. Standing a change would end never decides it: each room
-the change touches is put to the people who would hold it without that
-standing (every grant of that holder in that room), under the room's own
-procedure, so a group takes back a role it gave the way it decides anything
-there. A change that would end someone's standing in their own room (a scope
+helped settle stands. Who holds a room is decided by the room that made it
+(`Scope::given_by` in canon-core, which the fold's grant gate reads too): a
+grant or withdrawal in a room inside another is put to the room above, its
+procedure and its holders, never to the room's own procedure; a top room was
+made by its founding, so its own procedure decides. Standing a change would
+end never decides it: each room asked is put to the people who would hold it
+without that standing (every grant of that holder in that room), so a group
+takes back a role it gave the way it decides anything there. A change that would end someone's standing in their own room (a scope
 named for them) is refused as unsupported, as is one touching a room nobody
 else holds.
 
