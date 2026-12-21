@@ -125,6 +125,11 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Added
 
+- canon-core reads its count from outside: `Canon::counted` gives each
+  person's counted word on a proposal as the tally reads it at a moment (a
+  second vote's round included), and `Canon::ratify_if` gives the verdict
+  were some words said at a moment, writing nothing. `group::read` asks
+  these rather than keeping a count of its own.
 - `canon_institution::group::read`: one read of one verified group alternative
   at a stated time, returning typed decisions with the evidence that explains
   them (filings per target, surviving answers, waiting and refusal evidence,

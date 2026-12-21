@@ -260,6 +260,7 @@ ratify::Bar::phrase  fn phrase (& self) -> String
 ratify::Between  # [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (tag = "between" , rename_all = "snake_case")] pub enum Between { Days { days : u32 } , Turnover , }
 ratify::Canon::adopted_at  fn adopted_at (& self , _ : Option < & Scope > , _ : i64) -> Option < & AdoptedRatify >
 ratify::Canon::canon_scopes  fn canon_scopes (& self , _ : i64) -> Vec < & Scope >
+ratify::Canon::counted  fn counted < 'a > (& 'a self , _ : & Proposal < 'a > , _ : Option < i64 > , _ : i64 ,) -> BTreeMap < & 'a str , Pull >
 ratify::Canon::counts  fn counts (& self , _ : & crate :: scope :: Grant , _ : Option < & Scope > , _ : i64) -> bool
 ratify::Canon::governs_at  fn governs_at (& self , _ : Option < & Scope > , _ : i64) -> Governs
 ratify::Canon::holders_at  fn holders_at (& self , _ : Option < & Scope > , _ : i64) -> BTreeSet < & str >
@@ -270,6 +271,7 @@ ratify::Canon::proposal_of  fn proposal_of < 'a > (& 'a self , _ : & 'a Commitme
 ratify::Canon::ratification_for  fn ratification_for (& self , _ : Option < & Scope >) -> & Ratify
 ratify::Canon::ratification_for_at  fn ratification_for_at (& self , _ : Option < & Scope > , _ : i64) -> & Ratify
 ratify::Canon::ratify  fn ratify (& self , _ : & Commitment , _ : i64) -> Verdict
+ratify::Canon::ratify_if  fn ratify_if (& self , _ : & Ratify , _ : & Proposal , _ : & [(& str , Pull)] , _ : i64 , _ : i64 ,) -> Verdict
 ratify::Canon::ratify_proposal  fn ratify_proposal (& self , _ : & Proposal , _ : i64) -> Verdict
 ratify::Canon::ratify_under  fn ratify_under (& self , _ : & Ratify , _ : & Proposal , _ : i64) -> Verdict
 ratify::Canon::seat  fn seat (& self , _ : & str , _ : Option < & Scope > , _ : i64) -> Seat

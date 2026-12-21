@@ -59,18 +59,20 @@
 
 use alloc::{
     boxed::Box,
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     string::{String, ToString},
     vec::Vec,
 };
 
 use serde::{Deserialize, Serialize};
 
-use crate::fold::{Canon, Commitment};
+use crate::fold::{Canon, Commitment, Stated};
 use crate::id::ActId;
 use crate::person::Person;
 use crate::scope::{Decides, Scope};
 use crate::standing::Pull;
+use crate::standing::{Position, Source};
+use crate::ActKind;
 
 const DAY: i64 = 86_400;
 
@@ -1065,6 +1067,63 @@ impl Canon {
                 count.as_it_stood(p, None, true, |t| count.judge_once(rule, p, t, p.at, now)),
             ),
         }
+    }
+
+    /// Each person's counted word on `p` as the tally reads it at `until`: their latest, counted only while they hold
+    /// its scope. `round` is when a second vote opened: only later words count, and the proposal is nobody's yes;
+    /// `None` counts its writer's act as their yes.
+    pub fn counted<'a>(
+        &'a self,
+        p: &Proposal<'a>,
+        round: Option<i64>,
+        until: i64,
+    ) -> BTreeMap<&'a str, Pull> {
+        let t = Count(self, Own(self)).tally(p, round, until, round.is_none());
+        let yes = t.approved.iter().map(|(w, _)| (w.actor(), Pull::Toward));
+        yes.chain(t.against.iter().map(|(_, w)| (w.actor(), Pull::Against)))
+            .collect()
+    }
+
+    /// Where `p` stands under `rule` at `now`, were each of `words` said at `at`, a no with a reason: a sayer's own
+    /// word on `p` from `at` gives way to it. The question "whose word would carry or stop it"; nothing is written.
+    pub fn ratify_if(
+        &self,
+        rule: &Ratify,
+        p: &Proposal,
+        words: &[(&str, Pull)],
+        at: i64,
+        now: i64,
+    ) -> Verdict {
+        let said = |s: &Stated| {
+            s.about == p.id.as_str() && s.at >= at && words.iter().any(|w| w.0 == s.by)
+        };
+        let mut c = self.clone();
+        c.positions.retain(|s| !said(s));
+        c.taken_back.retain(|(s, _)| !said(s));
+        for &(w, pull) in words {
+            let because = String::from(if pull == Pull::Against { "No." } else { "" });
+            let (about, source) = (p.id.to_string(), Source::Actor(w.into()));
+            let kind = ActKind::Position {
+                about: about.clone(),
+                citing: None,
+                pull,
+                because: because.clone(),
+            };
+            let act = crate::Act::new(kind, at, w).id;
+            let position = Position {
+                source,
+                pull,
+                because,
+            };
+            c.positions.push(Stated {
+                about,
+                position,
+                by: w.into(),
+                at,
+                act,
+            });
+        }
+        c.ratify_under(rule, p, now)
     }
 
     /// When the counted (second) vote of a `twice` rule opens for a proposal

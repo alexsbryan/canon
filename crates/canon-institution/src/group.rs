@@ -215,8 +215,6 @@ struct Reader<'a> {
     edition: Edition,
     root: Scope,
     base: Canon,
-    /// The answers canon's fold counts.
-    counted: BTreeSet<ActId>,
     at: i64,
     stated: Vec<Effect>,
     answers: BTreeMap<&'a str, Vec<&'a Act>>,
@@ -247,7 +245,6 @@ impl<'a> Reader<'a> {
         let mut plan = Self {
             edition,
             root: root.clone(),
-            counted: base.positions().iter().map(|s| s.act.clone()).collect(),
             base,
             at,
             members,
@@ -536,23 +533,16 @@ impl Reader<'_> {
         let (a, s, t) = q;
         let since = self.floor(t);
         let electorate = self.holders(s, t);
-        let words = self
-            .answers
-            .get(a.id.as_str())
-            .into_iter()
-            .flatten()
-            .copied();
-        let words: Vec<_> = words
-            .filter(|w| self.counted.contains(&w.id) && w.ts_unix >= since)
-            .collect();
         let outcome = match result {
             Ok(Settled::Agreed(t)) => Outcome::Agreed(Some(*t)),
             Ok(Settled::Refused(at, by)) => {
-                Outcome::Refused(refusal((*at, by), &electorate, (&a.id, since), &words))
+                let canon = self.canon_at(q, self.at);
+                let stood = canon.counted(&Self::asked(q), None, *at);
+                Outcome::Refused(refusal((*at, by), &electorate, &stood))
             }
             Ok(Settled::Waiting) => {
                 let rule = rule.expect("the rule of a waiting question");
-                Outcome::Waiting(self.pending(q, rule, &electorate, &words))
+                Outcome::Waiting(self.pending(q, rule, &electorate))
             }
             Err(other) => other,
         };
@@ -637,16 +627,11 @@ impl<'a> Reader<'a> {
                 }
                 ResultAt::Refused(filed, by, who) => {
                     let deciding = who.iter().map(String::as_str).collect();
-                    let answers = self
-                        .answers
-                        .get(a.id.as_str())
-                        .map_or(&[][..], Vec::as_slice);
-                    ChangeKind::TurnedDown(refusal(
-                        (at, by),
-                        &deciding,
-                        (&a.id, self.floor(*filed)),
-                        answers,
-                    ))
+                    let by_room = scope.given_by();
+                    let q = (a, Some(&by_room), *filed);
+                    let canon = self.canon_at(q, self.at);
+                    let stood = canon.counted(&Self::asked(q), None, at);
+                    ChangeKind::TurnedDown(refusal((at, by), &deciding, &stood))
                 }
             };
             rows.push(change(a, scope, actor, at, kind));
@@ -952,10 +937,11 @@ pub fn read<'a>(
 }
 
 impl Reader<'_> {
-    fn canon_of(&self, asked: Asked) -> Canon {
+    /// The record as it bears on `asked`, folded at `when`.
+    fn canon_at(&self, asked: Asked, when: i64) -> Canon {
         let mut acts: Vec<Act> = self.own(asked).into_iter().cloned().collect();
         acts.push(asked.0.clone());
-        Log::from_acts(acts).derive_at(self.at)
+        Log::from_acts(acts).derive_at(when)
     }
 
     /// The vote on `p` canon counts now under `rule`, read from `canon`, the record as it bears on `p`.
@@ -1001,7 +987,7 @@ impl Reader<'_> {
     fn stops(&self, a: &Act, filed: i64) -> Option<Stops> {
         let (by, rule) = self.room_rule(a, filed)?;
         let asked = (a, Some(&by), filed);
-        let canon = self.canon_of(asked);
+        let canon = self.canon_at(asked, self.at);
         let electorate = canon.holders_at(Some(&by), filed);
         // Anyone who decides it: a no again from one who said no adds none, so they are never named.
         let pool: Vec<&str> = (electorate.iter())
@@ -1010,8 +996,7 @@ impl Reader<'_> {
             .collect();
         // Each no, and each yes of the rest, as words said now, judged once any wait it has is over. A no already said
         // stands, as canon counts it: the rest are those who haven't said one.
-        let own = self.own(asked);
-        let words = last_words((&a.id, self.floor(filed)), &own, self.at);
+        let words = canon.counted(&Self::asked(asked), None, self.at);
         let undecided = |w: &str| words.get(w) != Some(&Pull::Against);
         let after = waits(rule, filed, &self.stated).into_iter();
         let over = after.chain([self.at]).max().unwrap_or(self.at);
@@ -1036,64 +1021,17 @@ impl Reader<'_> {
         })
     }
 
-    /// canon's verdict on `p` by `when`, were each of `words` said now, a no with a reason.
-    fn sway(
-        &self,
-        (p, scope, filed): Asked,
-        rule: &Ratify,
-        words: &[(&str, Pull)],
-        when: i64,
-    ) -> Verdict {
-        let who: Vec<&str> = words.iter().map(|(w, _)| *w).collect();
-        // A word asked after is dated now, so its sayer's word in this same second gives way to it: canon would order
-        // the two by act id, and a renaming could change who is said to carry it. Earlier words stand.
-        let swayed = |a: &Act| {
-            matches!(&a.kind, K::Position { about, .. } if *about == p.id.as_str())
-                && a.ts_unix >= self.at
-                && who.contains(&a.actor.as_str())
-        };
-        let own = self.own((p, scope, filed));
-        let gone: BTreeSet<&str> = own
-            .iter()
-            .filter(|a| swayed(a))
-            .map(|a| a.id.as_str())
-            .collect();
-        let undoes_gone = |a: &Act| matches!(&a.kind, K::Revert { targets, .. } if targets.iter().all(|t| gone.contains(t.as_str())));
-        let kept = own.into_iter().filter(|a| !swayed(a) && !undoes_gone(a));
-        let mut acts: Vec<Act> = kept.cloned().collect();
-        acts.push(p.clone());
-        // Only a reasoned no is an objection canon refuses on.
-        let said = |&(w, pull): &(&str, Pull)| {
-            let because = String::from(if pull == Pull::Against { "No." } else { "" });
-            let about = p.id.to_string();
-            Act::new(
-                K::Position {
-                    about,
-                    citing: None,
-                    pull,
-                    because,
-                },
-                self.at,
-                w,
-            )
-        };
-        acts.extend(words.iter().map(said));
-        let canon = Log::from_acts(acts).derive_at(when);
-        canon.ratify_under(rule, &Self::asked((p, scope, filed)), when)
+    /// canon's verdict on `asked` by `when`, were each of `words` said now, a no with a reason.
+    fn sway(&self, asked: Asked, rule: &Ratify, words: &[(&str, Pull)], when: i64) -> Verdict {
+        let canon = self.canon_at(asked, when);
+        canon.ratify_if(rule, &Self::asked(asked), words, self.at, when)
     }
 
     /// While `out` waits under `rule`, of the vote canon counts now (`electorate` its first one's people, `answered`
     /// the answers canon counts): whom it still waits on, how many more yeses carry it and whose (anyone whose latest
     /// word in it isn't yes, who said no included), and when its wait ends. Between two votes it waits on nobody.
-    fn pending(
-        &self,
-        asked: Asked,
-        rule: &Ratify,
-        electorate: &BTreeSet<&str>,
-        answered: &[&Act],
-    ) -> Pending {
-        let p = asked.0;
-        let canon = self.canon_of(asked);
+    fn pending(&self, asked: Asked, rule: &Ratify, electorate: &BTreeSet<&str>) -> Pending {
+        let canon = self.canon_at(asked, self.at);
         let ends = waits(rule, asked.2, &self.stated).into_iter();
         let mut out = Pending {
             second: None,
@@ -1118,15 +1056,19 @@ impl Reader<'_> {
                 &second
             }
         };
-        // A second vote counts only what is said after it opens (canon's `judge_twice`); a first, every answer.
-        let answered: Vec<&Act> = answered
-            .iter()
-            .copied()
-            .filter(|a| (first && self.edition != Edition::BeforeSameSecond) || a.ts_unix > since)
+        // Each person's word as canon counts it: in a second vote only what is said after it opens, and in a first the
+        // proposal is its writer's yes. Anyone whose word isn't yes could still add one.
+        let said = canon.counted(&Self::asked(asked), (!first).then_some(since), self.at);
+        let people = electorate.iter().copied().filter(|w| key(w).is_some());
+        out.unanswered = keys(
+            &people
+                .clone()
+                .filter(|w| !said.contains_key(w))
+                .collect::<Vec<_>>(),
+        );
+        let pool: Vec<&str> = people
+            .filter(|w| said.get(w) != Some(&Pull::Toward))
             .collect();
-        let writer = first.then_some(p.actor.as_str());
-        out.unanswered = keys(&waiting(electorate, writer, &p.id, &answered));
-        let pool = unswayed(electorate, writer, (&p.id, self.floor(asked.2)), &answered);
         out.needs = needs(&pool, |yes| self.carries(asked, rule, yes));
         out
     }
@@ -1177,77 +1119,16 @@ fn needs(pool: &[&str], carries: impl Fn(&[&str]) -> bool) -> Option<Needs> {
     })
 }
 
-/// Who of `electorate` hasn't answered `id`, whose `writer` (if their proposal is their yes) never waits: people only.
-fn waiting<'a>(
-    electorate: &BTreeSet<&'a str>,
-    writer: Option<&str>,
-    id: &ActId,
-    acts: &[&Act],
-) -> Vec<&'a str> {
-    let answered: BTreeSet<&str> = (acts.iter())
-        .filter_map(|a| match &a.kind {
-            K::Position { about, .. } if about == id.as_str() => Some(a.actor.as_str()),
-            _ => None,
-        })
-        .collect();
-    let waits = |a: &&&str| Some(**a) != writer && !answered.contains(**a) && key(a).is_some();
-    electorate.iter().filter(waits).copied().collect()
-}
-
-/// Who of `electorate` could still add a yes to `id`, put at `filed`: people whose latest word canon counts isn't yes,
-/// so who never answered or last said no; `writer`, whose proposal is their yes, only after their own no.
-fn unswayed<'a>(
-    electorate: &BTreeSet<&'a str>,
-    writer: Option<&str>,
-    (id, filed): (&ActId, i64),
-    acts: &[&Act],
-) -> Vec<&'a str> {
-    let latest = last_words((id, filed), acts, i64::MAX);
-    let open = |a: &&&str| match latest.get(**a) {
-        Some(pull) => *pull != Pull::Toward,
-        None => Some(**a) != writer,
-    };
-    let people = electorate.iter().filter(|a| key(a).is_some());
-    people.filter(open).copied().collect()
-}
-
-/// Each person's last word on `id`, put at `filed`, at or before `by`, as canon's tally reads them in time order.
-fn last_words<'a>(
-    (id, filed): (&ActId, i64),
-    acts: &[&'a Act],
-    by: i64,
-) -> BTreeMap<&'a str, Pull> {
-    let mut latest = BTreeMap::new();
-    // Canon counts no word dated before its proposal (canon-core ratify.rs `answers`, private), so neither does this.
-    for a in acts
-        .iter()
-        .filter(|a| a.ts_unix <= by && a.ts_unix >= filed)
-    {
-        let K::Position { about, pull, .. } = &a.kind else {
-            continue;
-        };
-        let later = |(t, _): &(i64, Pull)| *t <= a.ts_unix;
-        if about == id.as_str() && latest.get(a.actor.as_str()).is_none_or(later) {
-            latest.insert(a.actor.as_str(), (a.ts_unix, *pull));
-        }
-    }
-    latest
-        .into_iter()
-        .map(|(who, (_, pull))| (who, pull))
-        .collect()
-}
-
 fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
     actors.into_iter().filter_map(|a| key(a)).collect()
 }
 
-/// Who turned `asked` (its id, and when it was put) down and why, from canon's refusal `(at, by)`: the objector it
-/// names, or else those of `electorate` who said no.
+/// Who turned something down and why, from canon's refusal `(at, by)`: the objector it names, or else those of
+/// `electorate` whose word canon counted by then (`stood`) was no.
 fn refusal(
     (at, by): (i64, &str),
     electorate: &BTreeSet<&str>,
-    asked: (&ActId, i64),
-    acts: &[&Act],
+    stood: &BTreeMap<&str, Pull>,
 ) -> Refusal {
     if let Some(by) = key(by) {
         return Refusal {
@@ -1256,8 +1137,7 @@ fn refusal(
             at,
         };
     }
-    // Each decider's last word by the refusal: a no said after never rewrites who refused it.
-    let stood = last_words(asked, acts, at);
+    // Each decider's counted word by the refusal: a no said after never rewrites who refused it.
     let no = |(actor, pull): (&&str, &Pull)| {
         (*pull == Pull::Against && electorate.contains(actor)).then(|| key(actor))
     };
