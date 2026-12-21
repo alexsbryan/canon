@@ -231,6 +231,35 @@ fn an_amendment_takes_old_assent_and_does_not_lower_already_pending_requirements
 }
 
 #[test]
+fn first_refusal_preserves_requirement_order_and_the_objectors_words() {
+    let (basis, p) = basis(false, Ratify::Consent { days: 1 });
+    let no = |who, at, reason: &str| {
+        let objection = act(
+            ActKind::Position {
+                about: p.id.to_string(),
+                citing: None,
+                pull: Pull::Against,
+                because: reason.into(),
+            },
+            at,
+            who,
+        );
+        let mut reading = run(&basis, vec![objection], 10);
+        reading.admissions.remove(0)
+    };
+    let mut decision = no(B, 7, "make it reversible");
+    decision.requirements.extend(no(A, 4, "wait").requirements);
+    assert_eq!(
+        decision.first_refusal(),
+        Some((7, B.into(), "make it reversible".into()))
+    );
+    assert_eq!(
+        receipt(&run(&basis, vec![], 10), &p.id).first_refusal(),
+        None
+    );
+}
+
+#[test]
 fn consent_can_complete_without_another_record_and_late_objections_do_not_unmake_it() {
     let (basis, proposal) = basis(false, Ratify::Consent { days: 1 });
     let mut no = vote(&proposal.id, A, 90_000);
@@ -718,6 +747,7 @@ fn a_request_in_no_governed_jurisdiction_is_refused_as_unsupported_and_the_rest_
     let refused = receipt(&result, &stray.id);
     assert_eq!(refused.status(), crate::AdmissionState::Refused);
     assert!(refused.unsupported().is_some());
+    assert_eq!(refused.first_refusal(), None);
     assert!(result.projection().get(&stray.id).is_none());
     assert_eq!(receipt(&result, &p.id).effective_at, Some(7));
     assert!(result.to_json()["pending"]

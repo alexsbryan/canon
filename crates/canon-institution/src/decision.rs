@@ -27,7 +27,7 @@ pub(crate) fn resolve<'a>(
 }
 
 /// `a` put to `scope`, from `at`.
-pub(crate) fn asked<'a>(a: &'a Act, scope: Option<&'a Scope>, at: i64) -> Proposal<'a> {
+pub fn asked<'a>(a: &'a Act, scope: Option<&'a Scope>, at: i64) -> Proposal<'a> {
     Proposal {
         id: &a.id,
         scope,

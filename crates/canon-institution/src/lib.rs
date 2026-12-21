@@ -12,7 +12,7 @@ extern crate std;
 mod admission;
 mod decision;
 pub use admission::project;
-pub use decision::AdmissionState;
+pub use decision::{asked, AdmissionState};
 mod temporal;
 pub use temporal::{adopted, interpret, waits, Adopted, Arrangements, Decision, Institution};
 

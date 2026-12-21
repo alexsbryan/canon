@@ -18,6 +18,11 @@ historical views using the actual reader, without a model.
   source-linked effects and uses the neutral core projector; there is no
   second native standing gate.
 
+For a recorded proposal, `asked` binds the act's ID and author to the scope and
+filing time supplied by its reader. `Decision::first_refusal` returns the first
+refused requirement in decision order, with its time, objector and words.
+A jurisdiction the reader cannot place has a separate `unsupported` reason.
+
 ```sh
 cargo test -p canon-institution --offline
 target/debug/canon-institution --basis before.jsonl --log after.jsonl --at 1793637169

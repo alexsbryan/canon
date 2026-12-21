@@ -39,6 +39,13 @@ impl Decision {
     pub fn unsupported(&self) -> Option<&str> {
         self.unsupported.as_deref()
     }
+    /// The first refused requirement in decision order. An unsupported request can have none.
+    pub fn first_refusal(&self) -> Option<(i64, String, String)> {
+        self.requirements.iter().find_map(|r| match &r.verdict {
+            Verdict::Refused { at, by, why, .. } => Some((*at, by.clone(), why.clone())),
+            _ => None,
+        })
+    }
     pub fn source(&self) -> &ActId {
         &self.source
     }
@@ -455,10 +462,6 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     }
     settle((log, &ids), &mut motions, &mut effects, now)?;
     let state = view(log, &effects, now)?;
-    let refusal = |r: &Requirement| match &r.verdict {
-        Verdict::Refused { at, by, why, .. } => Some((*at, by.clone(), why.clone())),
-        _ => None,
-    };
     let mut pending = Vec::new();
     for m in &motions {
         if !is_birth(m.act) || effects.iter().any(|e| e.source == m.act.id) {
@@ -470,12 +473,10 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         if cancel.is_some_and(|(a, _)| matches!(a.kind, K::Revert { .. })) {
             continue;
         }
+        let unsupported = || Some((m.act.ts_unix, V2.into(), m.decision.unsupported.clone()?));
         let status = if let Some((_, e)) = cancel {
             Status::Retracted { at: e.effective_at }
-        } else if let Some((at, by, why)) = (m.decision.requirements.iter())
-            .find_map(refusal)
-            .or_else(|| Some((m.act.ts_unix, V2.into(), m.decision.unsupported.clone()?)))
-        {
+        } else if let Some((at, by, why)) = m.decision.first_refusal().or_else(unsupported) {
             Status::Refused { at, by, why }
         } else {
             Status::Proposed {
