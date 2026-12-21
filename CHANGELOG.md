@@ -140,6 +140,8 @@ renames that heading to the version, and its section becomes the release notes
   at a stated time, returning typed decisions with the evidence that explains
   them (filings per target, surviving answers, waiting and refusal evidence,
   room changes and procedures, exclusions, rechecks). It issues no permission.
+  A filing ended while it waited, by its author's withdrawal or by a removal
+  its room agreed, reads as withdrawn, and its wait's end is no recheck.
 - canon-institution's public surface is under contract, as canon-core's is:
   `contract/institution-api.txt` holds every public item, and `cargo test`
   fails when the code and the file part.

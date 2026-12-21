@@ -317,6 +317,38 @@ fn a_waiting_filing_says_who_it_waits_on_what_carries_it_and_when() {
     assert_eq!(outcome(&later, &p), &Outcome::Agreed(Some(2000 + 2 * DAY)));
 }
 
+/// A filing ended while it waited, by its author's withdrawal or by a removal its room agreed, reads as withdrawn: it
+/// waits on nobody, and its wait's end is no longer when the reading can next change.
+#[test]
+fn a_filing_withdrawn_while_it_waits_waits_no_more() {
+    let mut g = Group::new(&["ana", "bo"], Ratify::Consent { days: 2 });
+    let p = g.propose("bins on tuesday", 2000, "ana");
+    let all = g.all();
+    let waiting = reading(&g, &all, Edition::WithTerms, 2050);
+    assert_eq!(waiting.next, Some(2000 + 2 * DAY));
+    let back = g.revert(&[&p], 2100, "ana");
+    let all = g.all();
+    let r = reading(&g, &all, Edition::WithTerms, 2200);
+    assert_eq!(outcome(&r, &back), &Outcome::Agreed(Some(2100)));
+    assert_eq!(outcome(&r, &p), &Outcome::Withdrawn);
+    assert_eq!(r.next, None);
+
+    let mut g = Group::new(&["ana", "bo", "cy"], Ratify::Unanimous);
+    let p = g.propose("quiet after nine", 2000, "ana");
+    let undo = g.revert(&[&p], 2100, "bo");
+    let all = g.all();
+    let asked = reading(&g, &all, Edition::WithTerms, 2150);
+    assert!(
+        matches!(outcome(&asked, &p), Outcome::Waiting(_)),
+        "a removal still asked ends nothing"
+    );
+    g.yeses(&undo, 2200, &["ana", "cy"]);
+    let all = g.all();
+    let r = reading(&g, &all, Edition::WithTerms, 2300);
+    assert_eq!(outcome(&r, &undo), &Outcome::Agreed(Some(2200)));
+    assert_eq!(outcome(&r, &p), &Outcome::Withdrawn);
+}
+
 /// Only the later reader counts an answer in its proposal's filing second; the earlier sets it aside.
 #[test]
 fn whether_a_same_second_answer_counts_is_the_editions() {

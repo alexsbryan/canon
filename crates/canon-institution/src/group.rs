@@ -880,6 +880,13 @@ pub fn read<'a>(
         };
         filings.push(decision);
     }
+    // A filing still waiting when a removal of it was agreed has ended there, and its wait's end with it.
+    for i in 0..puts.len() {
+        let waiting = matches!(filings[i].outcome, Outcome::Waiting(_));
+        if waiting && !open(&plan, &puts, &filings, i, at) {
+            filings[i].outcome = Outcome::Withdrawn;
+        }
+    }
     let others: Vec<_> = events
         .iter()
         .filter(|a| {
