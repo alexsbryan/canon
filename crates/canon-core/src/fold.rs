@@ -579,16 +579,12 @@ impl Commitment {
 
 impl Canon {
     pub fn active(&self) -> impl Iterator<Item = &Commitment> {
-        self.commitments
-            .iter()
-            .filter(|c| matches!(c.status, Status::Active))
+        (self.commitments.iter()).filter(|c| matches!(c.status, Status::Active))
     }
 
     /// Written and waiting on the scope's ratification rule.
     pub fn proposed(&self) -> impl Iterator<Item = &Commitment> {
-        self.commitments
-            .iter()
-            .filter(|c| matches!(c.status, Status::Proposed { .. }))
+        (self.commitments.iter()).filter(|c| matches!(c.status, Status::Proposed { .. }))
     }
 
     pub fn get(&self, id: &ActId) -> Option<&Commitment> {
@@ -628,8 +624,7 @@ impl Canon {
 
     /// The scope a commitment belongs to, if anyone said.
     pub fn scope_of(&self, commitment: &ActId) -> Option<&crate::scope::Scope> {
-        self.scopes
-            .iter()
+        (self.scopes.iter())
             .find(|(id, _)| id == commitment)
             .map(|(_, s)| s)
     }
@@ -744,17 +739,14 @@ impl Canon {
 
     /// What rank someone gave this commitment, if anyone did.
     pub fn rank_of(&self, commitment: &ActId) -> Option<&str> {
-        self.ranks
-            .iter()
+        (self.ranks.iter())
             .find(|(id, _)| id == commitment)
             .map(|(_, r)| r.as_str())
     }
 
     /// Questions nobody has answered or withdrawn. This is `canon open`.
     pub fn open(&self) -> impl Iterator<Item = &Question> {
-        self.questions
-            .iter()
-            .filter(|q| matches!(q.status, Status::Active))
+        (self.questions.iter()).filter(|q| matches!(q.status, Status::Active))
     }
 
     pub fn question(&self, id: &ActId) -> Option<&Question> {

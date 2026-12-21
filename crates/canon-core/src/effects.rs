@@ -56,12 +56,8 @@ pub(crate) fn commitment(act: &Act) -> Option<Commitment> {
 }
 
 pub(crate) fn introduce(state: &mut Canon, act: &Act, at: i64) {
-    if let Some(c) = commitment(act) {
-        state.commitments.push(c);
-    }
-    if let Some(q) = question(act, at) {
-        state.questions.push(q);
-    }
+    state.commitments.extend(commitment(act));
+    state.questions.extend(question(act, at));
 }
 
 pub(crate) fn question(act: &Act, at: i64) -> Option<crate::Question> {
