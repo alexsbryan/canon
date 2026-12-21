@@ -9,6 +9,13 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Before you upgrade
 
+- The optional institution reader (`interpret` and `--arrangements`)
+  now refuses a proposal its author first placed in two different rooms
+  at the same instant. Previously record order could let one room decide
+  it. Neither placement takes effect. A later move is still a separate
+  request. The source record, the fixed-basis reader and the native
+  reading are unchanged.
+
 - Who holds a room is decided by the room that made it. A grant of a room
   inside another, a withdrawal of someone else from it, and an undo of
   either now take the room above: holding `house.disputes` no longer lets

@@ -118,7 +118,11 @@ declared. Authority comes from explicit grants, not legacy personal-name
 namespace expansion; legacy `governs` shortcuts do not bypass v2 admission.
 A request it cannot place (in no held room, in two rooms at once, or changing
 an object it cannot classify) is refused with an `unsupported` reason, not
-assigned invented authority, and the rest of the record is still read. Transfers do not automatically reroute already-filed motions.
+assigned invented authority, and the rest of the record is still read.
+When the author's first placements name different rooms at the same
+instant, neither placement applies. The proposal and a third party's
+request to cancel it both report the conflict. Transfers do not
+automatically reroute already-filed motions.
 
 The production CLI and existing APIs still use the compatible legacy adapter,
 with their former clock choices. Adopting v2 for a community is a deliberate

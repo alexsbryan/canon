@@ -792,7 +792,7 @@ fn its_author_may_place_a_proposal_after_writing_it_until_anyone_speaks_to_it() 
 
 #[test]
 fn a_proposal_placed_in_two_rooms_at_once_is_refused_and_the_rest_is_read() {
-    let (mut acts, roots) = majority_club(&[]);
+    let (mut acts, roots) = majority_club(&[hold(A, "elsewhere")]);
     let [p, s] = proposal(5, AGENT);
     let twice = act(
         ActKind::Scoped {
@@ -811,12 +811,26 @@ fn a_proposal_placed_in_two_rooms_at_once_is_refused_and_the_rest_is_read() {
         A,
     );
     let [q, qs] = proposal(7, A);
-    acts.extend([p, s, twice, undo.clone(), q.clone(), qs, vote(&q.id, B, 8)]);
+    acts.extend([
+        p.clone(),
+        s,
+        twice,
+        vote(&p.id, A, 5),
+        vote(&p.id, B, 5),
+        undo.clone(),
+        q.clone(),
+        qs,
+        vote(&q.id, B, 8),
+    ]);
     let result = interpret(&Log::from_acts(acts), &roots, 10).unwrap();
-    assert_eq!(
-        receipt(&result, &undo.id).unsupported(),
-        Some("a proposal has conflicting initial jurisdictions")
-    );
+    for id in [&p.id, &undo.id] {
+        assert_eq!(
+            receipt(&result, id).unsupported(),
+            Some("a proposal has conflicting initial jurisdictions")
+        );
+    }
+    assert!(result.projection().scope_of(&p.id).is_none());
+    assert!(result.projection().get(&p.id).is_none());
     assert_eq!(receipt(&result, &q.id).effective_at, Some(8));
 }
 

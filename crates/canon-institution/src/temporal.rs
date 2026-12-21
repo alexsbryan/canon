@@ -132,19 +132,14 @@ fn targets(a: &Act) -> &[ActId] {
         _ => &[],
     }
 }
-/// The proposal `s` places, when it is its author's own placement: written with it, or later before anyone spoke
-/// to it (a carrier dates each entry after the newest it holds, and a placement names the proposal's id). Only the
-/// first such placement places it, and from then: a repeat, or a move to another room, is a request of its own.
-fn placing<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
-    let b = placed_by(log, s)?;
-    let again = |o: &&Act| matches!(&o.kind, K::Scoped { commitment, .. } if *commitment == b.id);
-    let earlier = |o: &&Act| again(o) && o.ts_unix < s.ts_unix && placed_by(log, o).is_some();
-    (!log.acts().iter().any(|o| earlier(&o))).then_some(b)
-}
-fn placed_by<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
-    let K::Scoped { commitment: id, .. } = &s.kind else {
+/// A missing filing is unplaced. Two distinct rooms at the first instant leave the filing without a unique room.
+type Filings<'a> = BTreeMap<&'a ActId, (i64, Option<&'a Scope>)>;
+/// An author's placement qualifies at writing, or later until anyone speaks to the motion.
+fn placed_by<'a>(log: &'a Log, s: &'a Act) -> Option<(&'a ActId, &'a Scope)> {
+    let K::Scoped { commitment, scope } = &s.kind else {
         return None;
     };
+    let id = commitment;
     let spoke = |c: &Act| match &c.kind {
         K::Position { about, .. } => about == id.as_str(),
         K::Supersede { old, .. } => old.contains(id),
@@ -154,18 +149,8 @@ fn placed_by<'a>(log: &'a Log, s: &Act) -> Option<&'a Act> {
     let mine =
         |b: &&Act| b.id == *id && (is_birth(b) || !targets(b).is_empty()) && b.actor == s.actor;
     let then = |b: &&Act| b.ts_unix == s.ts_unix || (quiet && b.ts_unix < s.ts_unix);
-    (log.acts().iter()).find(mine).filter(then)
-}
-/// The one jurisdiction a proposal was placed in by its author's placement, if any; `None` when it was placed in two.
-fn birth_scope(log: &Log, a: &Act) -> Option<Option<Scope>> {
-    let found: BTreeSet<_> = (log.acts().iter())
-        .filter(|s| placing(log, s).is_some_and(|b| b.id == a.id))
-        .filter_map(|s| match &s.kind {
-            K::Scoped { scope, .. } => Some(scope.clone()),
-            _ => None,
-        })
-        .collect();
-    (found.len() <= 1).then(|| found.into_iter().next())
+    log.acts().iter().find(mine).filter(then)?;
+    Some((id, scope))
 }
 fn view(log: &Log, effects: &[Effect], at: i64) -> Result<Projection, String> {
     Projection::from_effects(log, effects, at).map_err(|e| e.to_string())
@@ -196,7 +181,7 @@ fn cancellation<'a>(log: &'a Log, a: &Act, effects: &[Effect]) -> Vec<&'a Act> {
 }
 
 fn motion<'a>(
-    (log, ids): (&'a Log, &Ids),
+    (log, ids, filings): (&'a Log, &Ids, &Filings),
     (a, filed): (&'a Act, i64),
     effects: &[Effect],
     at: i64,
@@ -220,6 +205,11 @@ fn motion<'a>(
         },
     };
     let refused = |why| Ok(placed(Err(why)));
+    let origin = |a: &Act| filings.get(&a.id).map_or(Some(None), |(_, s)| s.map(Some));
+    let conflict = "a proposal has conflicting initial jurisdictions";
+    if origin(a).is_none() {
+        return refused(conflict);
+    }
     let before = view(log, effects, at)?;
     let mut preview = effects.to_vec();
     preview.push(effect(&a.id, at));
@@ -245,10 +235,10 @@ fn motion<'a>(
     if !personal {
         scopes = jurisdictions(&before, &after);
         for b in cancelled {
-            let Some(born) = birth_scope(log, b) else {
-                return refused("a proposal has conflicting initial jurisdictions");
+            let Some(born) = origin(b) else {
+                return refused(conflict);
             };
-            scopes.insert(before.scope_of(&b.id).cloned().or(born));
+            scopes.insert(before.scope_of(&b.id).or(born).cloned());
         }
         // Of the room it was placed in and a room it changes, the higher decides alone (canon-core's Scope::over).
         if let Some(room) = before.scope_of(&a.id) {
@@ -425,12 +415,18 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     // Unselected births already pending at activation remain proposals under
     // the declared arrangements, rather than silently becoming active.
     // A proposal is read once its author placed it, with that placement.
-    let mut placings = BTreeMap::new();
-    for (b, at) in (log.acts().iter()).filter_map(|s| Some((placing(log, s)?, s.ts_unix))) {
-        let t = placings.entry(&b.id).or_insert(at);
-        *t = at.max(*t);
+    let mut filings = Filings::new();
+    let mut first = BTreeMap::new();
+    // Log::from_acts orders by timestamp. Keep ties at the first instant. Later moves stay separate requests.
+    let candidates = |s| Some((s, placed_by(log, s)?));
+    for (s, (id, room)) in log.acts().iter().filter_map(candidates) {
+        let (at, scope) = filings.entry(id).or_insert((s.ts_unix, Some(room)));
+        if *at == s.ts_unix {
+            first.insert(&s.id, id);
+            *scope = scope.filter(|r| *r == room);
+        }
     }
-    let placed = |a: &Act| placings.get(&a.id).map_or(a.ts_unix, |t| a.ts_unix.max(*t));
+    let placed = |a: &Act| filings.get(&a.id).map_or(a.ts_unix, |f| f.0);
     let mut remaining: Vec<_> = (log.acts().iter())
         .filter_map(|a| match later.get(&a.id).copied() {
             Some(at) => (at <= now).then_some((at, a, true)),
@@ -448,11 +444,14 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
         let end =
             (remaining[i..].iter().position(|a| a.0 != at)).map_or(remaining.len(), |n| i + n);
         let (applied, asked): (Vec<_>, Vec<_>) = (remaining[i..end].iter())
-            .partition(|&&(_, a, stated)| stated || is_evidence(a) || placing(log, a).is_some());
-        effects.extend(applied.iter().map(|&&(_, a, _)| effect(&a.id, at)));
+            .partition(|&&(_, a, stated)| stated || is_evidence(a) || first.contains_key(&a.id));
+        effects.extend(applied.iter().filter_map(|&&(_, a, stated)| {
+            let conflict = first.get(&a.id).is_some_and(|id| filings[id].1.is_none());
+            (stated || !conflict).then(|| effect(&a.id, at))
+        }));
         let before = effects.clone();
         for &&(_, a, _) in &asked {
-            motions.push(motion((log, &ids), (a, placed(a)), &before, at)?);
+            motions.push(motion((log, &ids, &filings), (a, placed(a)), &before, at)?);
         }
         // A still-pending proposal may be withdrawn before same-time assent
         // makes it a rule. Previously settled rules are never reopened here.
