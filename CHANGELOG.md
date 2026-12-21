@@ -125,6 +125,9 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Added
 
+- canon-institution's public surface is under contract, as canon-core's is:
+  `contract/institution-api.txt` holds every public item, and `cargo test`
+  fails when the code and the file part.
 - `Institution::next` (a public field of the result `interpret` returns): the
   earliest moment after the reading's time that a consent wait of a pending
   proposal ends, when the same record can read differently with nothing new

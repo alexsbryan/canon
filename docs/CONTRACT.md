@@ -108,6 +108,7 @@ the suite holds the code to:
 | File | What it holds | Test |
 |---|---|---|
 | `api.txt` | every public item of `canon-core`, with its signature or definition | `canon_cores_public_surface_is_the_checked_in_one` in [canon-contract](../crates/canon-contract/src/lib.rs) |
+| `institution-api.txt` | every public item of `canon-institution`, with its signature or definition | `canon_institutions_public_surface_is_the_checked_in_one` in [canon-contract](../crates/canon-contract/src/lib.rs) |
 | `cli.txt` | every verb and the flags it takes | `every_verb_and_flag_is_the_checked_in_one` in [the CLI's tests](../crates/canon-cli/src/cli/tests.rs) |
 | `records/` | what the `fernwood-commons` and `eleven-principles` fixtures decide, and the acts they mint, ids included | `the_fixtures_decide_and_mint_what_is_checked_in` in [contract.rs](../crates/canon-cli/tests/contract.rs) |
 

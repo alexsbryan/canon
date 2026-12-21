@@ -2,7 +2,8 @@
 //! canon's contract, as files in `contract/` that the tests hold the code to.
 //!
 //! **The declaration is in the tree, and a change to it is a diff.** What
-//! canon-core offers (`api.txt`), what the CLI takes (`cli.txt`), and what the
+//! canon-core offers (`api.txt`), what canon-institution offers
+//! (`institution-api.txt`), what the CLI takes (`cli.txt`), and what the
 //! fixtures decide and mint (`records/`) are checked in. A test that finds the
 //! code and the file apart fails in the commit that moved them apart. When the
 //! change is meant, `CANON_BLESS=1 cargo test` rewrites the files, and an
@@ -52,7 +53,7 @@ pub fn golden(name: &str, actual: &str) {
     }
 }
 
-/// [`surface`] as `contract/api.txt` holds it: one item per line.
+/// [`surface`] as `contract/api.txt` and `institution-api.txt` hold it: one item per line.
 pub fn api(src: &Path) -> String {
     let surface = surface(src).unwrap_or_else(|e| panic!("reading {}: {e}", src.display()));
     surface.iter().map(|(k, v)| format!("{k}  {v}\n")).collect()
@@ -93,19 +94,35 @@ fn public(vis: &Visibility) -> bool {
     matches!(vis, Visibility::Public(_))
 }
 
-/// canon-core's public surface: each exported name, module, and public item
-/// of a public module, with its signature or definition, docs stripped.
+/// A crate's public surface: each exported name, root function, module, and
+/// public item of a public or re-exported module, with its signature or
+/// definition, docs stripped.
 pub fn surface(src: &Path) -> Result<BTreeMap<String, String>, Box<dyn std::error::Error>> {
     let root = syn::parse_file(&std::fs::read_to_string(src.join("lib.rs"))?)?;
     let mut surface = BTreeMap::new();
+    // A private module is public surface through what the root re-exports from it.
+    let mut reexported = std::collections::BTreeSet::new();
     for item in &root.items {
         if let Item::Use(export) = item {
             if public(&export.vis) {
                 exports(&export.tree, "", &mut surface);
+                if let syn::UseTree::Path(path) = &export.tree {
+                    reexported.insert(path.ident.to_string());
+                }
+            }
+        }
+        if let Item::Fn(value) = item {
+            if public(&value.vis) {
+                let mut sig = value.sig.clone();
+                StripDocs.visit_signature_mut(&mut sig);
+                surface.insert(
+                    format!("crate::{}", sig.ident),
+                    sig.to_token_stream().to_string(),
+                );
+                continue;
             }
         }
         let uncovered = match item {
-            Item::Fn(value) => public(&value.vis),
             Item::Struct(value) => public(&value.vis),
             Item::Enum(value) => public(&value.vis),
             Item::Trait(value) => public(&value.vis),
@@ -122,48 +139,31 @@ pub fn surface(src: &Path) -> Result<BTreeMap<String, String>, Box<dyn std::erro
     }
     for item in root.items {
         let Item::Mod(module) = item else { continue };
-        if !public(&module.vis) {
+        if !public(&module.vis) && !reexported.contains(&module.ident.to_string()) {
             continue;
         }
         if module.content.is_some() {
             return Err("inline public modules require an explicit inspector extension".into());
         }
         let name = module.ident.to_string();
-        surface.insert(format!("module::{name}"), "public module".into());
+        if public(&module.vis) {
+            surface.insert(format!("module::{name}"), "public module".into());
+        }
         let mut file = syn::parse_file(&std::fs::read_to_string(src.join(format!("{name}.rs")))?)?;
         StripDocs.visit_file_mut(&mut file);
+        let mut put = |key: &dyn std::fmt::Display, value: &dyn ToTokens| {
+            surface.insert(
+                format!("{name}::{key}"),
+                value.to_token_stream().to_string(),
+            );
+        };
         for item in file.items {
             match item {
-                Item::Struct(value) if public(&value.vis) => {
-                    surface.insert(
-                        format!("{name}::{}", value.ident),
-                        value.to_token_stream().to_string(),
-                    );
-                }
-                Item::Enum(value) if public(&value.vis) => {
-                    surface.insert(
-                        format!("{name}::{}", value.ident),
-                        value.to_token_stream().to_string(),
-                    );
-                }
-                Item::Fn(value) if public(&value.vis) => {
-                    surface.insert(
-                        format!("{name}::{}", value.sig.ident),
-                        value.sig.to_token_stream().to_string(),
-                    );
-                }
-                Item::Const(value) if public(&value.vis) => {
-                    surface.insert(
-                        format!("{name}::{}", value.ident),
-                        value.to_token_stream().to_string(),
-                    );
-                }
-                Item::Type(value) if public(&value.vis) => {
-                    surface.insert(
-                        format!("{name}::{}", value.ident),
-                        value.to_token_stream().to_string(),
-                    );
-                }
+                Item::Struct(value) if public(&value.vis) => put(&value.ident, &value),
+                Item::Enum(value) if public(&value.vis) => put(&value.ident, &value),
+                Item::Fn(value) if public(&value.vis) => put(&value.sig.ident, &value.sig),
+                Item::Const(value) if public(&value.vis) => put(&value.ident, &value),
+                Item::Type(value) if public(&value.vis) => put(&value.ident, &value),
                 Item::Trait(mut value) if public(&value.vis) => {
                     for member in &mut value.items {
                         if let syn::TraitItem::Fn(method) = member {
@@ -171,26 +171,18 @@ pub fn surface(src: &Path) -> Result<BTreeMap<String, String>, Box<dyn std::erro
                             method.semi_token = Some(Default::default());
                         }
                     }
-                    surface.insert(
-                        format!("{name}::{}", value.ident),
-                        value.to_token_stream().to_string(),
-                    );
+                    put(&value.ident, &value);
                 }
                 Item::Impl(value) => {
                     let ty = value.self_ty.to_token_stream().to_string();
                     if let Some((_, path, _)) = &value.trait_ {
-                        surface.insert(
-                            format!("{name}::{ty}::impl::{}", path.to_token_stream()),
-                            value.generics.to_token_stream().to_string(),
-                        );
+                        let path = path.to_token_stream();
+                        put(&format_args!("{ty}::impl::{path}"), &value.generics);
                     }
                     for member in value.items {
                         if let syn::ImplItem::Fn(method) = member {
                             if public(&method.vis) {
-                                surface.insert(
-                                    format!("{name}::{ty}::{}", method.sig.ident),
-                                    method.sig.to_token_stream().to_string(),
-                                );
+                                put(&format_args!("{ty}::{}", method.sig.ident), &method.sig);
                             }
                         }
                     }
@@ -254,6 +246,14 @@ mod tests {
         super::golden(
             "api.txt",
             &super::api(&super::root().join("crates/canon-core/src")),
+        );
+    }
+
+    #[test]
+    fn canon_institutions_public_surface_is_the_checked_in_one() {
+        super::golden(
+            "institution-api.txt",
+            &super::api(&super::root().join("crates/canon-institution/src")),
         );
     }
 }

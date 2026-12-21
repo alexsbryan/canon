@@ -7,8 +7,8 @@ files included), docs links and the ledger. Run it before you say a change is do
 
 canon promises other implementations and every existing record that it keeps
 the laws in [docs/CONTRACT.md](docs/CONTRACT.md). The promise is also written
-down in `contract/`: canon-core's public surface (`api.txt`), every verb and
-flag (`cli.txt`), and what the fixtures decide and mint (`records/`).
+down in `contract/`: canon-core's public surface (`api.txt`),
+canon-institution's (`institution-api.txt`), every verb and flag (`cli.txt`), and what the fixtures decide and mint (`records/`).
 `cargo test` fails when the code and those files part.
 
 - When a test says `contract/<file> is not what the code does`, the change
