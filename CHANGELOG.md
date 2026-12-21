@@ -125,6 +125,10 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Added
 
+- `canon_institution::group::read`: one read of one verified group alternative
+  at a stated time, returning typed decisions with the evidence that explains
+  them (filings per target, surviving answers, waiting and refusal evidence,
+  room changes and procedures, exclusions, rechecks). It issues no permission.
 - canon-institution's public surface is under contract, as canon-core's is:
   `contract/institution-api.txt` holds every public item, and `cargo test`
   fails when the code and the file part.

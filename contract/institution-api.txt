@@ -12,6 +12,24 @@ export::asked  decision::asked
 export::interpret  temporal::interpret
 export::project  admission::project
 export::waits  temporal::waits
+group::Absence  # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Absence { AtFiling , SinceAgreement , }
+group::Change  # [derive (Debug , Clone , PartialEq , Eq)] # [non_exhaustive] pub struct Change { pub source : ActId , pub scope : Scope , pub actor : String , pub at : i64 , pub kind : ChangeKind , }
+group::ChangeKind  # [derive (Debug , Clone , PartialEq , Eq)] pub enum ChangeKind { Given (Option < i64 >) , TakenBack , Left , Asked (Option < Stops >) , TurnedDown (Refusal) , }
+group::Decision  # [derive (Debug , Clone , PartialEq , Eq)] # [non_exhaustive] pub struct Decision { pub outcome : Outcome , pub electorate : Vec < String > , pub answers : Vec < Stated > , }
+group::Declaration  pub struct Declaration { pub scope : Option < Scope > , pub kind : Kind , }
+group::Edition  # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Edition { BeforeSameSecond , AtFiling , WithTerms , }
+group::Excluded  # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Excluded { Ahead , Early , UndoesProcedure , PlacedElsewhere , }
+group::Filed  # [derive (Debug , Clone , PartialEq , Eq)] # [non_exhaustive] pub struct Filed < 'a > { pub act : & 'a Act , pub scope : Option < Scope > , pub filed : i64 , pub removes : Option < String > , pub decision : Decision , pub absence : Option < Absence > , }
+group::Kind  pub enum Kind { Ordinary , Track { member : String } , Placed { issuer : String , required : String } , Requires { member : String , earliest : i64 } , }
+group::Needs  # [derive (Debug , Clone , PartialEq , Eq)] # [non_exhaustive] pub struct Needs { pub yeses : u32 , pub from : Vec < String > , }
+group::Outcome  # [derive (Debug , Clone , PartialEq , Eq)] pub enum Outcome { Outside , NotHolder , NotMember , TooEarly , NoProcedure , Repeated , Waiting (Pending) , Agreed (Option < i64 >) , Refused (Refusal) , Withdrawn , Superseded , }
+group::Pending  # [derive (Debug , Clone , PartialEq , Eq)] # [non_exhaustive] pub struct Pending { pub second : Option < Vec < String > > , pub unanswered : Vec < String > , pub needs : Option < Needs > , pub deadline : Option < i64 > , }
+group::Reading  # [derive (Debug , Clone , PartialEq , Eq)] # [non_exhaustive] pub struct Reading < 'a > { pub excluded : BTreeMap < String , Excluded > , pub filings : Vec < Filed < 'a > > , pub others : Vec < (Act , Decision) > , pub procedures : Vec < (Option < Scope > , Ratify) > , pub rooms : Vec < Change > , pub next : Option < i64 > , pub unread : bool , }
+group::Refusal  # [derive (Debug , Clone , PartialEq , Eq)] # [non_exhaustive] pub struct Refusal { pub why : Turned , pub by : Vec < String > , pub at : i64 , }
+group::Stops  # [derive (Debug , Clone , PartialEq , Eq)] # [non_exhaustive] pub struct Stops { pub refused : Option < Needs > , pub cannot_pass : Option < Needs > , }
+group::Turned  # [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum Turned { Objection , NobodyDecides , CantCarry , }
+group::read  fn read < 'a > (_ : Edition , _ : & Scope , _ : & [Act] , _ : & 'a [Act] , _ : i64 , _ : impl Fn (& str) -> Option < Declaration > ,) -> Reading < 'a >
+module::group  public module
 temporal::Adopted  # [derive (Debug)] pub enum Adopted { Not { next : Option < i64 > } , Read (Arrangements , alloc :: boxed :: Box < Institution >) , }
 temporal::Arrangements  # [derive (Debug , Clone , Serialize , Deserialize)] # [serde (deny_unknown_fields)] pub struct Arrangements { pub boundary : i64 , pub effects : Vec < Effect > , pub pending : Vec < ActId > , }
 temporal::Decision  # [derive (Debug , Serialize)] pub struct Decision { source : ActId , status : State , effective_at : Option < i64 > , requirements : Vec < Requirement > , # [serde (skip_serializing_if = "Option::is_none")] unsupported : Option < String > , # [serde (skip)] pub filed : i64 , }

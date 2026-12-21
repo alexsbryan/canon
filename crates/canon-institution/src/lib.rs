@@ -13,6 +13,7 @@ mod admission;
 mod decision;
 pub use admission::project;
 pub use decision::{asked, AdmissionState};
+pub mod group;
 mod temporal;
 pub use temporal::{adopted, interpret, waits, Adopted, Arrangements, Decision, Institution};
 

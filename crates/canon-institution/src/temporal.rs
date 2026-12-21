@@ -110,7 +110,7 @@ struct Motion<'a> {
 const V2: &str = "shared-assent-v2";
 type Ids<'a> = BTreeMap<&'a ActId, &'a Act>;
 type Reading<T> = Result<T, String>;
-fn effect(source: &ActId, effective_at: i64) -> Effect {
+pub(crate) fn effect(source: &ActId, effective_at: i64) -> Effect {
     Effect {
         source: source.clone(),
         effective_at,
@@ -125,7 +125,7 @@ fn is_evidence(a: &Act) -> bool {
         K::Position { .. } | K::Question { .. } | K::Annotation { .. } | K::Key { .. }
     )
 }
-fn targets(a: &Act) -> &[ActId] {
+pub(crate) fn targets(a: &Act) -> &[ActId] {
     match &a.kind {
         K::Retract { target, .. } => core::slice::from_ref(target),
         K::Revert { targets, .. } => targets,

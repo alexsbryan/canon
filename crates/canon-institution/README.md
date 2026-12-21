@@ -51,6 +51,23 @@ adopted, it says when the same record can next say otherwise.
 Exit 0 returns the interpreted view; pending/refused requests are not errors or
 blanket permission. Exit 2 is could-not-judge. Neither input is rewritten.
 
+## One read of a group
+
+`group::read(edition, root, members, all, at, decode)` reads one verified
+alternative of a group whose carrier keeps who belongs (`members`, applied at
+their times) and returns what it decided, every room included: each filing in
+filing order with its target and outcome, every surviving answer (a person's
+yes and later no both), who it still waits on and how many more yeses carry
+it, who refused it and why, both ways a waiting room change can be stopped,
+the rooms' history and procedures in force, each act it did not read and why,
+whether any part could not be interpreted, and when the same record can next
+read differently. `decode` says only what a setting's text declares (its room,
+and a seat, a placed command or a requirement about a member); canon derives
+every winner, filing time, electorate and rule. The `Edition` is the consuming
+contract's: whether an answer in the filing second counts, and whether room
+terms and waits are rechecks. The result is typed, and only `read` constructs
+one. Nothing in it is a permission.
+
 ## Temporal admission
 
 V2 compares mechanical before/after facts to identify affected jurisdictions.
