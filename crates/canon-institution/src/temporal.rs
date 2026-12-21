@@ -152,6 +152,15 @@ fn placed_by<'a>(log: &'a Log, s: &'a Act) -> Option<(&'a ActId, &'a Scope)> {
     log.acts().iter().find(mine).filter(then)?;
     Some((id, scope))
 }
+/// Whether `a` undoes or replaces any of `ids`.
+pub(crate) fn undoes(a: &Act, ids: &BTreeSet<&ActId>) -> bool {
+    match &a.kind {
+        K::Revert { targets: t, .. } | K::Supersede { old: t, .. } => {
+            t.iter().any(|t| ids.contains(t))
+        }
+        _ => false,
+    }
+}
 fn view(log: &Log, effects: &[Effect], at: i64) -> Result<Projection, String> {
     Projection::from_effects(log, effects, at).map_err(|e| e.to_string())
 }
@@ -527,14 +536,8 @@ pub fn adopted(acts: &[Act], stated: &[Act], scope: &Scope, at: i64) -> Reading<
     let unverified = canon_core::sign::verify(&all).unverified;
     let room = |a: &&Act| matches!(&a.kind, K::Ratification { scope: Some(s), .. } if s == scope);
     let rooms: BTreeSet<_> = all.iter().filter(room).map(|a| &a.id).collect();
-    let undone = |a: &Act| match &a.kind {
-        K::Revert { targets: t, .. } | K::Supersede { old: t, .. } => {
-            t.iter().any(|t| rooms.contains(t))
-        }
-        _ => false,
-    };
     let counted = |a: &&Act| !unverified.iter().any(|(id, _)| *id == a.id);
-    let folded = |a: &&Act| counted(a) && !undone(a);
+    let folded = |a: &&Act| counted(a) && !undoes(a, &rooms);
     let fold = Log::from_acts(all.iter().filter(folded).cloned().collect()).derive_at(at);
     let rooms = (fold.ratifications().iter()).filter(|r| r.scope.as_ref() == Some(scope));
     let since = |r: &AdoptedRatify| match r.verdict {

@@ -2,7 +2,8 @@
 //! One read of one verified group alternative at a stated time: what the group decided, with the evidence that explains
 //! it. Every room is read here, the main room included. Nothing here issues permission: what a decision lets happen
 //! is its consumer's. The edition is fixed by the consuming contract; no caller-selected rule overrides it.
-use crate::{interpret, temporal::effect, temporal::targets, waits, AdmissionState, Arrangements};
+use crate::temporal::{effect, targets, undoes};
+use crate::{interpret, waits, AdmissionState, Arrangements};
 use alloc::{
     collections::{BTreeMap, BTreeSet},
     string::{String, ToString},
@@ -212,7 +213,10 @@ enum ResultAt {
 }
 struct Reader<'a> {
     edition: Edition,
-    root: String,
+    root: Scope,
+    base: Canon,
+    /// The answers canon's fold counts.
+    counted: BTreeSet<ActId>,
     at: i64,
     stated: Vec<Effect>,
     answers: BTreeMap<&'a str, Vec<&'a Act>>,
@@ -236,13 +240,15 @@ impl<'a> Reader<'a> {
         events: &'a [Act],
         members: &'a [Act],
         at: i64,
-        root: &str,
-        base: &Canon,
+        root: &Scope,
+        base: Canon,
         edition: Edition,
     ) -> Self {
         let mut plan = Self {
             edition,
-            root: root.to_string(),
+            root: root.clone(),
+            counted: base.positions().iter().map(|s| s.act.clone()).collect(),
+            base,
             at,
             members,
             stated: members.iter().map(|a| effect(&a.id, a.ts_unix)).collect(),
@@ -266,14 +272,10 @@ impl<'a> Reader<'a> {
                     }
                 }
                 K::Ratification { .. } if a.ts_unix <= at => methods.push(a),
-                K::Withdraw { scope, .. } if scope.as_str() == root => {}
+                K::Withdraw { scope, .. } if scope == root => {}
                 K::Grant { scope, .. } | K::Withdraw { scope, .. } if !members.contains(a) => {
-                    depths
-                        .entry(scope.depth())
-                        .or_default()
-                        .entry(scope)
-                        .or_default()
-                        .push(a);
+                    let level = depths.entry(scope.depth()).or_default();
+                    level.entry(scope).or_default().push(a);
                 }
                 _ => {}
             }
@@ -283,22 +285,16 @@ impl<'a> Reader<'a> {
         // A level reads one snapshot. Its outputs enter the next snapshot together.
         for layer in depths.values().map(Some).chain([None]) {
             if let Some(log) = &log {
-                let mut facts: Vec<_> = plan
-                    .stated
-                    .iter()
-                    .filter(|e| e.effective_at <= at)
-                    .cloned()
-                    .collect();
+                let stated = plan.stated.iter().filter(|e| e.effective_at <= at);
+                let mut facts: Vec<_> = stated.cloned().collect();
                 facts.extend(plan.rights.iter().map(|(a, t)| effect(&a.id, *t)));
                 plan.view = Projection::from_effects(log, &facts, at).ok();
                 plan.unread |= plan.view.is_none();
             }
-            plan.replay(&methods, base);
+            plan.replay(&methods);
             let Some(level) = layer else { break };
-            let active = plan
-                .enacted
-                .iter()
-                .filter(|(a, t)| plan.valid(a, *t, at.saturating_add(1)));
+            let active =
+                (plan.enacted.iter()).filter(|(a, t)| plan.valid(a, *t, at.saturating_add(1)));
             let fixed: Facts = active.chain(&plan.rights).copied().collect();
             let mut effects: Vec<_> = plan.stated.clone();
             effects.extend(fixed.iter().map(|(a, t)| effect(&a.id, *t)));
@@ -316,13 +312,8 @@ impl<'a> Reader<'a> {
                         || words.contains(&a.id)
                         || matches!(&a.kind, K::Revert { targets, .. } if targets.iter().any(|t| words.contains(t)))
                 };
-                let log = Log::from_acts(
-                    sources
-                        .iter()
-                        .chain(events.iter().filter(needed))
-                        .cloned()
-                        .collect(),
-                );
+                let chosen = sources.iter().chain(events.iter().filter(needed));
+                let log = Log::from_acts(chosen.cloned().collect());
                 let initial = Arrangements {
                     boundary: 0,
                     effects: effects.clone(),
@@ -340,7 +331,7 @@ impl<'a> Reader<'a> {
                         AdmissionState::Proposed => (d.filed, ResultAt::Waiting),
                         AdmissionState::Admitted => {
                             let t = d.effective_at().expect("admission has time");
-                            if room.as_str() != root {
+                            if *room != root {
                                 plan.rights.push((a, t));
                             }
                             (t, ResultAt::Live)
@@ -360,24 +351,16 @@ impl<'a> Reader<'a> {
         }
         plan
     }
-    fn holders<'b>(&'b self, base: &'b Canon, s: Option<&Scope>, t: i64) -> BTreeSet<&'b str> {
-        match &self.view {
-            Some(v) => v.holders_at(s, t),
-            None => base.holders_at(s, t),
-        }
+    /// Who holds `s` at `t`: in the rooms' projection once there is one, else in canon's fold.
+    fn holders(&self, s: Option<&Scope>, t: i64) -> BTreeSet<&str> {
+        (self.view.as_ref()).map_or_else(|| self.base.holders_at(s, t), |v| v.holders_at(s, t))
     }
-    fn granted(&self, id: &ActId) -> bool {
-        self.rights.iter().any(|(a, _)| a.id == *id)
-    }
-    fn replay(&mut self, methods: &[&'a Act], base: &Canon) {
+    fn replay(&mut self, methods: &[&'a Act]) {
         self.enacted.clear();
         self.changes.clear();
         for &a in methods {
             let (scope, _) = procedure(a);
-            if !self
-                .holders(base, scope, a.ts_unix)
-                .contains(a.actor.as_str())
-            {
+            if !self.holders(scope, a.ts_unix).contains(a.actor.as_str()) {
                 continue;
             }
             let under = self
@@ -420,9 +403,6 @@ impl<'a> Reader<'a> {
     }
     fn rule(&self, s: Option<&Scope>, t: i64) -> Option<&'a Ratify> {
         self.select(s, t, self.last_empty(s, t).is_some())
-    }
-    fn scopes(&self) -> BTreeSet<Option<&'a Scope>> {
-        self.enacted.iter().map(|(a, _)| procedure(a).0).collect()
     }
     fn asked<'p>((a, s, t): Asked<'p>) -> canon_core::Proposal<'p> {
         crate::asked(a, s, t)
@@ -493,26 +473,19 @@ fn key(actor: &str) -> Option<String> {
     Person::of(actor).map(|p| p.actor().to_string())
 }
 
-struct Batch<'a> {
-    plan: Reader<'a>,
-    base: Canon,
-    roster: Scope,
-    counted: BTreeSet<ActId>,
-    shown: BTreeMap<String, Vec<Stated>>,
-}
-impl Batch<'_> {
+impl Reader<'_> {
     fn answers(&self, a: &Act, since: i64) -> Vec<Stated> {
-        self.shown
-            .get(a.id.as_str())
-            .into_iter()
-            .flatten()
-            .filter(|s| s.at >= since)
+        let about = |s: &&Stated| s.about == a.id.as_str() && s.at >= since;
+        self.base
+            .positions()
+            .iter()
+            .filter(about)
             .cloned()
             .collect()
     }
     fn screened(&self, p: &Put, all: &[Put], past: &[Decision]) -> Result<Settled, Outcome> {
         let (a, t) = (p.act, p.filed);
-        let who = self.plan.holders(&self.base, p.scope.as_ref(), t);
+        let who = self.holders(p.scope.as_ref(), t);
         if !who.contains(a.actor.as_str()) {
             return Err(if who.is_empty() {
                 Outcome::Outside
@@ -521,26 +494,19 @@ impl Batch<'_> {
             });
         }
         if let Kind::Requires { member, earliest } = &p.kind {
-            if !self
-                .plan
-                .holders(&self.base, Some(&self.roster), t)
-                .contains(member.as_str())
-            {
+            if !self.holders(Some(&self.root), t).contains(member.as_str()) {
                 return Err(Outcome::NotMember);
             }
             if *earliest > t {
                 return Err(Outcome::TooEarly);
             }
         }
-        let rule = self
-            .plan
-            .rule(p.room.as_ref(), t)
-            .ok_or(Outcome::NoProcedure)?;
+        let rule = self.rule(p.room.as_ref(), t).ok_or(Outcome::NoProcedure)?;
         if let Some(target) = p.removes.as_deref() {
             if all
                 .iter()
                 .position(|q| q.removes.is_none() && q.act.id.as_str() == target)
-                .is_some_and(|j| all[j].act.actor == a.actor && open(&self.plan, all, past, j, t))
+                .is_some_and(|j| all[j].act.actor == a.actor && open(self, all, past, j, t))
             {
                 return Ok(Settled::Agreed(t));
             }
@@ -553,15 +519,13 @@ impl Batch<'_> {
                     && q.filed < t
                     && q.act.actor == a.actor
                     && content(q.act) == content(a)
-                    && open(&self.plan, all, past, j, t)
+                    && open(self, all, past, j, t)
                 {
                     return Err(Outcome::Repeated);
                 }
             }
         }
-        Ok(self
-            .plan
-            .settled((a, p.room.as_ref(), t), rule, self.plan.at))
+        Ok(self.settled((a, p.room.as_ref(), t), rule, self.at))
     }
     fn explain(
         &self,
@@ -570,40 +534,25 @@ impl Batch<'_> {
         rule: Option<&Ratify>,
     ) -> Decision {
         let (a, s, t) = q;
-        let since = self.plan.floor(t);
-        let electorate = self.plan.holders(&self.base, s, t);
-        let words: Vec<_> = self
-            .plan
+        let since = self.floor(t);
+        let electorate = self.holders(s, t);
+        let words = self
             .answers
             .get(a.id.as_str())
             .into_iter()
             .flatten()
-            .copied()
+            .copied();
+        let words: Vec<_> = words
             .filter(|w| self.counted.contains(&w.id) && w.ts_unix >= since)
             .collect();
         let outcome = match result {
             Ok(Settled::Agreed(t)) => Outcome::Agreed(Some(*t)),
-            Ok(Settled::Refused(at, by)) => Outcome::Refused(refusal(
-                &(*at, by.clone()),
-                &electorate,
-                (&a.id, since),
-                &words,
-            )),
+            Ok(Settled::Refused(at, by)) => {
+                Outcome::Refused(refusal((*at, by), &electorate, (&a.id, since), &words))
+            }
             Ok(Settled::Waiting) => {
-                let mut wait = Pending {
-                    second: None,
-                    unanswered: Vec::new(),
-                    needs: None,
-                    deadline: None,
-                };
-                self.plan.pending(
-                    &mut wait,
-                    q,
-                    rule.expect("the rule of a waiting question"),
-                    &electorate,
-                    &words,
-                );
-                Outcome::Waiting(wait)
+                let rule = rule.expect("the rule of a waiting question");
+                Outcome::Waiting(self.pending(q, rule, &electorate, &words))
             }
             Err(other) => other,
         };
@@ -617,7 +566,7 @@ impl Batch<'_> {
         let t = a.ts_unix;
         match &a.kind {
             K::Ratification { scope, .. } => {
-                let (rule, result) = self.plan.changes.get(&a.id)?;
+                let (rule, result) = self.changes.get(&a.id)?;
                 Some(self.explain((a, scope.as_ref(), t), Ok(result), Some(rule)))
             }
             K::Assert { .. } | K::Supersede { .. } => {
@@ -626,7 +575,7 @@ impl Batch<'_> {
                 let rule = self.base.ratification_for_at(s, t);
                 let q = (a, s, t);
                 let outcome = match c.status() {
-                    Status::Active => Outcome::Agreed(match self.base.ratify(c, self.plan.at) {
+                    Status::Active => Outcome::Agreed(match self.base.ratify(c, self.at) {
                         Verdict::Ratified { since, .. } => Some(since),
                         _ => None,
                     }),
@@ -647,6 +596,7 @@ impl Batch<'_> {
 }
 
 impl<'a> Reader<'a> {
+    /// The earliest answer to something filed at `t` that is shown: under `BeforeSameSecond`, any.
     fn floor(&self, t: i64) -> i64 {
         if self.edition == Edition::BeforeSameSecond {
             i64::MIN
@@ -672,9 +622,13 @@ impl<'a> Reader<'a> {
                 ResultAt::Live => kind,
                 ResultAt::Waiting => {
                     if self.edition == Edition::WithTerms {
-                        next = self
-                            .waits(a, at)
+                        // Each wait's end, when canon may admit it.
+                        let ends = self
+                            .room_rule(a, at)
+                            .map(|(_, r)| waits(r, at, &self.stated));
+                        next = ends
                             .into_iter()
+                            .flatten()
                             .chain(next)
                             .filter(|t| *t > self.at)
                             .min();
@@ -688,44 +642,43 @@ impl<'a> Reader<'a> {
                         .get(a.id.as_str())
                         .map_or(&[][..], Vec::as_slice);
                     ChangeKind::TurnedDown(refusal(
-                        &(at, by.clone()),
+                        (at, by),
                         &deciding,
                         (&a.id, self.floor(*filed)),
                         answers,
                     ))
                 }
             };
-            rows.push(Change {
-                source: a.id.clone(),
-                scope: scope.clone(),
-                actor: actor.clone(),
-                at,
-                kind,
-            });
+            rows.push(change(a, scope, actor, at, kind));
         }
         for g in self
             .view
             .iter()
             .flat_map(|v| v.grants())
-            .filter(|g| self.granted(&g.act))
+            .filter(|g| self.rights.iter().any(|(a, _)| a.id == g.act))
         {
             let Some(at) = g.withdrawn_at else { continue };
             if let Some(a) = self.members.iter().find(|a| {
                 a.ts_unix == at
                     && matches!(&a.kind, K::Withdraw { holder, scope, .. }
-                    if *holder == g.actor && scope.as_str() == self.root)
+                    if *holder == g.actor && *scope == self.root)
             }) {
-                rows.push(Change {
-                    source: a.id.clone(),
-                    scope: g.scope.clone(),
-                    actor: g.actor.clone(),
-                    at,
-                    kind: ChangeKind::Left,
-                });
+                rows.push(change(a, &g.scope, &g.actor, at, ChangeKind::Left));
             }
         }
         rows.sort_by(|a, b| (a.at, &a.source).cmp(&(b.at, &b.source)));
         (rows, next)
+    }
+}
+
+fn change(a: &Act, scope: &Scope, actor: &str, at: i64, kind: ChangeKind) -> Change {
+    let (source, scope, actor) = (a.id.clone(), scope.clone(), actor.into());
+    Change {
+        source,
+        scope,
+        actor,
+        at,
+        kind,
     }
 }
 
@@ -762,15 +715,11 @@ pub fn read<'a>(
     at: i64,
     decode: impl Fn(&str) -> Option<Declaration>,
 ) -> Reading<'a> {
-    let held: Vec<&Act> = all
-        .iter()
+    let held: Vec<&Act> = (all.iter())
         .filter(|a| a.ts_unix <= at && !members.contains(a))
         .collect();
-    let placing: Vec<_> = held
-        .iter()
-        .filter(|a| matches!(a.kind, K::Scoped { .. }))
-        .map(|a| (*a).clone())
-        .collect();
+    let placing = held.iter().filter(|a| matches!(a.kind, K::Scoped { .. }));
+    let placing: Vec<_> = placing.map(|a| (*a).clone()).collect();
     let placed = (!placing.is_empty()).then(|| Log::from_acts(placing).derive_at(at));
     let mut puts = Vec::new();
     for &a in &held {
@@ -812,27 +761,22 @@ pub fn read<'a>(
             })
             .collect()
     };
-    let placings = |p: &Put| placings_of(p.act);
-    let command = |p: &Put| matches!(p.kind, Kind::Placed { .. });
-    let placed: Vec<(&Put, Vec<(&ActId, &Scope)>)> = (puts.iter())
-        .filter(|p| !command(p))
-        .map(|p| (p, placings(p)))
-        .collect();
-    let agrees = |(p, at): &(&Put, Vec<(&ActId, &Scope)>)| {
-        !at.is_empty() && at.iter().all(|(_, s)| p.scope.as_ref() == Some(*s))
+    // An act and its author's placings of it in its second are set aside together.
+    let mut misplaced = BTreeSet::new();
+    let misplace = |set: &mut BTreeSet<String>, a: &Act, at: &[(&ActId, &Scope)]| {
+        set.insert(a.id.to_string());
+        set.extend(at.iter().map(|(id, _)| id.to_string()));
     };
-    let mut misplaced: BTreeMap<String, Excluded> = BTreeMap::new();
-    for x @ (p, at) in &placed {
-        if at.is_empty() || agrees(x) {
-            continue;
+    for p in puts
+        .iter()
+        .filter(|p| !matches!(p.kind, Kind::Placed { .. }))
+    {
+        let at = placings_of(p.act);
+        if !at.iter().all(|(_, s)| p.scope.as_ref() == Some(*s)) {
+            misplace(&mut misplaced, p.act, &at);
         }
-        misplaced.insert(p.act.id.to_string(), Excluded::PlacedElsewhere);
-        misplaced.extend(
-            at.iter()
-                .map(|(id, _)| (id.to_string(), Excluded::PlacedElsewhere)),
-        );
     }
-    puts.retain(|p| !misplaced.contains_key(p.act.id.as_str()));
+    puts.retain(|p| !misplaced.contains(p.act.id.as_str()));
     let ids: BTreeSet<String> = puts.iter().map(|p| p.act.id.to_string()).collect();
     for a in &held {
         // Placed by its author in the same second, it is put to the room canon's nested rooms say decides it.
@@ -853,11 +797,7 @@ pub fn read<'a>(
                 [] => target,
                 [Some(room)] => room.clone(),
                 _ => {
-                    misplaced.insert(a.id.to_string(), Excluded::PlacedElsewhere);
-                    let placing = at
-                        .iter()
-                        .map(|(id, _)| (id.to_string(), Excluded::PlacedElsewhere));
-                    misplaced.extend(placing);
+                    misplace(&mut misplaced, a, &at);
                     continue;
                 }
             };
@@ -872,7 +812,7 @@ pub fn read<'a>(
             });
         }
     }
-    puts.retain(|p| !misplaced.contains_key(p.act.id.as_str()));
+    puts.retain(|p| !misplaced.contains(p.act.id.as_str()));
     // A replacement put below a setting it replaces is that setting's room's to decide, the highest such room's.
     let below: Vec<Option<Option<Scope>>> = (puts.iter())
         .map(|p| {
@@ -905,23 +845,17 @@ pub fn read<'a>(
     let now = |a: &&Act| a.ts_unix <= at || members.contains(a);
     // A procedure changes only by adopting another: canon's older reading lets one person undo it alone, its
     // institution reader never does (canon-institution `adopted`), so neither does this.
-    let procedures: BTreeSet<&ActId> = (all.iter())
-        .filter(|a| matches!(a.kind, K::Ratification { .. }))
-        .map(|a| &a.id)
-        .collect();
-    let undoes_procedure = |a: &Act| match &a.kind {
-        K::Revert { targets: t, .. } | K::Supersede { old: t, .. } => {
-            t.iter().any(|t| procedures.contains(t))
-        }
-        _ => false,
-    };
+    let procedures = all
+        .iter()
+        .filter(|a| matches!(a.kind, K::Ratification { .. }));
+    let procedures: BTreeSet<&ActId> = procedures.map(|a| &a.id).collect();
     // Each act not handed to canon, and why; the rest are.
     for a in all {
         let why = match () {
             _ if !now(&a) => Excluded::Ahead,
             _ if edition == Edition::BeforeSameSecond && early(a) => Excluded::Early,
-            _ if undoes_procedure(a) => Excluded::UndoesProcedure,
-            _ if let Some(why) = misplaced.get(a.id.as_str()) => *why,
+            _ if undoes(a, &procedures) => Excluded::UndoesProcedure,
+            _ if misplaced.contains(a.id.as_str()) => Excluded::PlacedElsewhere,
             _ => continue,
         };
         excluded.insert(a.id.to_string(), why);
@@ -933,33 +867,20 @@ pub fn read<'a>(
 
     let events = kept.as_slice();
     let base = Log::from_acts(events.to_vec()).derive_at(at);
-    let plan = Reader::read(events, members, at, root.as_str(), &base, edition);
-    let mut shown = BTreeMap::<String, Vec<Stated>>::new();
-    let mut counted = BTreeSet::new();
-    for s in base.positions() {
-        counted.insert(s.act.clone());
-        shown.entry(s.about.clone()).or_default().push(s.clone());
-    }
-    let batch = Batch {
-        base,
-        plan,
-        roster: root.clone(),
-        counted,
-        shown,
-    };
+    let plan = Reader::read(events, members, at, root, base, edition);
     let mut filings = Vec::new();
     for p in &puts {
-        let result = batch.screened(p, &puts, &filings);
+        let result = plan.screened(p, &puts, &filings);
         let decision = match result {
-            Ok(ref settled) => batch.explain(
+            Ok(ref settled) => plan.explain(
                 (p.act, p.room.as_ref(), p.filed),
                 Ok(settled),
-                batch.plan.rule(p.room.as_ref(), p.filed),
+                plan.rule(p.room.as_ref(), p.filed),
             ),
             Err(why) => Decision {
                 outcome: why,
                 electorate: Vec::new(),
-                answers: batch.answers(p.act, batch.plan.floor(p.filed)),
+                answers: plan.answers(p.act, plan.floor(p.filed)),
             },
         };
         filings.push(decision);
@@ -971,25 +892,19 @@ pub fn read<'a>(
                 && !members.contains(a)
                 && !puts.iter().any(|p| p.removes.is_none() && p.act.id == a.id)
         })
-        .filter_map(|a| Some((a.clone(), batch.extra(a)?)))
+        .filter_map(|a| Some((a.clone(), plan.extra(a)?)))
         .collect();
-    let plan = batch.plan;
-    let procedures = plan
-        .scopes()
-        .into_iter()
-        .filter_map(|s| Some((s.cloned(), plan.rule(s, at.saturating_add(1))?.clone())))
-        .collect();
+    let in_force =
+        |s: Option<&Scope>| Some((s.cloned(), plan.rule(s, at.saturating_add(1))?.clone()));
+    let scopes: BTreeSet<_> = plan.enacted.iter().map(|(a, _)| procedure(a).0).collect();
+    let procedures = scopes.into_iter().filter_map(in_force).collect();
     let (rooms, next_room) = plan.report_rooms();
 
     let absence = |p: &Put, d: &Decision| {
         let (Kind::Track { member }, Outcome::Agreed(Some(since))) = (&p.kind, &d.outcome) else {
             return None;
         };
-        let away = |t| {
-            !plan
-                .holders(&batch.base, Some(root), t)
-                .contains(member.as_str())
-        };
+        let away = |t| !plan.holders(Some(root), t).contains(member.as_str());
         if away(p.filed) {
             return Some(Absence::AtFiling);
         }
@@ -1020,9 +935,7 @@ pub fn read<'a>(
         }
         _ => None,
     });
-    let next = all
-        .iter()
-        .map(|a| a.ts_unix)
+    let next = (all.iter().map(|a| a.ts_unix))
         .chain(terms)
         .chain(next_room)
         .filter(|t| *t > at)
@@ -1048,10 +961,7 @@ impl Reader<'_> {
     /// The vote on `p` canon counts now under `rule`, read from `canon`, the record as it bears on `p`.
     fn vote(&self, canon: &Canon, asked: Asked, rule: &Ratify) -> Vote {
         let (_, scope, filed) = asked;
-        let first = Vote::Open {
-            since: filed,
-            first: true,
-        };
+        let first = Vote::Open(filed, true);
         let Ratify::Twice { each, between } = rule else {
             return first;
         };
@@ -1062,10 +972,7 @@ impl Reader<'_> {
         };
         let opens = canon.second_vote_opens(between, scope, carried);
         match opens {
-            Some(since) if since <= self.at => Vote::Open {
-                since,
-                first: false,
-            },
+            Some(since) if since <= self.at => Vote::Open(since, false),
             opens => Vote::Between(opens),
         }
     }
@@ -1085,15 +992,8 @@ impl Reader<'_> {
             return None;
         };
         let by = scope.given_by();
-        let rule = self.rule((by.as_str() != self.root).then_some(&by), filed)?;
+        let rule = self.rule((by != self.root).then_some(&by), filed)?;
         Some((by, rule))
-    }
-
-    /// When each wait of the grant or withdrawal of a room `a`, put at `filed`, ends: canon may admit it then.
-    fn waits(&self, a: &Act, filed: i64) -> Vec<i64> {
-        (self.room_rule(a, filed))
-            .map(|(_, rule)| waits(rule, filed, &self.stated))
-            .unwrap_or_default()
     }
 
     /// Whether `no` saying no now would stop the room's grant or withdrawal `a`, put at `filed`, under the procedure
@@ -1104,8 +1004,7 @@ impl Reader<'_> {
         let canon = self.canon_of(asked);
         let electorate = canon.holders_at(Some(&by), filed);
         // Anyone who decides it: a no again from one who said no adds none, so they are never named.
-        let pool: Vec<&str> = electorate
-            .iter()
+        let pool: Vec<&str> = (electorate.iter())
             .filter(|p| key(p).is_some())
             .copied()
             .collect();
@@ -1128,8 +1027,7 @@ impl Reader<'_> {
         let refuses = |no: &[&str]| matches!(said(no, false), Verdict::Refused { .. });
         // Unable to pass: not carried with everyone else's yes. Where no nos are needed for that (a second vote still to
         // come), `needs` finds none and it isn't said.
-        let passes = |no: &[&str]| matches!(said(no, true), Verdict::Ratified { .. });
-        let fails = |no: &[&str]| !passes(no);
+        let fails = |no: &[&str]| !matches!(said(no, true), Verdict::Ratified { .. });
         let refused = needs(&pool, refuses);
         let cannot_pass = needs(&pool, fails);
         (refused.is_some() || cannot_pass.is_some()).then_some(Stops {
@@ -1164,7 +1062,21 @@ impl Reader<'_> {
         let kept = own.into_iter().filter(|a| !swayed(a) && !undoes_gone(a));
         let mut acts: Vec<Act> = kept.cloned().collect();
         acts.push(p.clone());
-        let said = |(w, pull): &(&str, Pull)| Act::new(position(&p.id, *pull), self.at, *w);
+        // Only a reasoned no is an objection canon refuses on.
+        let said = |&(w, pull): &(&str, Pull)| {
+            let because = String::from(if pull == Pull::Against { "No." } else { "" });
+            let about = p.id.to_string();
+            Act::new(
+                K::Position {
+                    about,
+                    citing: None,
+                    pull,
+                    because,
+                },
+                self.at,
+                w,
+            )
+        };
         acts.extend(words.iter().map(said));
         let canon = Log::from_acts(acts).derive_at(when);
         canon.ratify_under(rule, &Self::asked((p, scope, filed)), when)
@@ -1175,20 +1087,25 @@ impl Reader<'_> {
     /// word in it isn't yes, who said no included), and when its wait ends. Between two votes it waits on nobody.
     fn pending(
         &self,
-        out: &mut Pending,
         asked: Asked,
         rule: &Ratify,
         electorate: &BTreeSet<&str>,
         answered: &[&Act],
-    ) {
+    ) -> Pending {
         let p = asked.0;
         let canon = self.canon_of(asked);
-        let ends = waits(rule, asked.2, &self.stated);
+        let ends = waits(rule, asked.2, &self.stated).into_iter();
+        let mut out = Pending {
+            second: None,
+            unanswered: Vec::new(),
+            needs: None,
+            deadline: ends.clone().filter(|t| *t > self.at).min(),
+        };
         let (since, first) = match self.vote(&canon, asked, rule) {
-            Vote::Open { since, first } => (since, first),
+            Vote::Open(since, first) => (since, first),
             Vote::Between(opens) => {
-                out.deadline = ends.into_iter().chain(opens).filter(|t| *t > self.at).min();
-                return;
+                out.deadline = ends.chain(opens).filter(|t| *t > self.at).min();
+                return out;
             }
         };
         // A second vote is put to whoever holds the scope when it opens, and counts only what is said after then.
@@ -1211,27 +1128,15 @@ impl Reader<'_> {
         out.unanswered = keys(&waiting(electorate, writer, &p.id, &answered));
         let pool = unswayed(electorate, writer, (&p.id, self.floor(asked.2)), &answered);
         out.needs = needs(&pool, |yes| self.carries(asked, rule, yes));
-        out.deadline = ends.into_iter().filter(|t| *t > self.at).min();
-    }
-}
-
-fn position(id: &ActId, pull: Pull) -> K {
-    let because = match pull {
-        Pull::Toward => String::new(),
-        Pull::Against => String::from("No."),
-    };
-    K::Position {
-        about: id.to_string(),
-        citing: None,
-        pull,
-        because,
+        out
     }
 }
 
 /// The vote canon counts on a proposal now.
 enum Vote {
-    /// Open since a moment: an answer after it counts, and in a first vote the proposal is its writer's yes.
-    Open { since: i64, first: bool },
+    /// Open since a moment, and whether it is the first: an answer after it counts, and in a first vote the proposal
+    /// is its writer's yes.
+    Open(i64, bool),
     /// Between a twice rule's votes: the second opens then, once anyone knows when.
     Between(Option<i64>),
 }
@@ -1306,29 +1211,23 @@ fn unswayed<'a>(
     people.filter(open).copied().collect()
 }
 
-/// Whether a word dated `said` answers what was put at `filed`: canon counts none dated before it (canon-core
-/// ratify.rs `answers`, which canon keeps private), so what is shown matches what canon counted.
-fn answers_at(said: i64, filed: i64) -> bool {
-    said >= filed
-}
-
 /// Each person's last word on `id`, put at `filed`, at or before `by`, as canon's tally reads them in time order.
 fn last_words<'a>(
     (id, filed): (&ActId, i64),
     acts: &[&'a Act],
     by: i64,
 ) -> BTreeMap<&'a str, Pull> {
-    let mut latest: BTreeMap<&str, (i64, Pull)> = BTreeMap::new();
-    let answer = |a: &&&Act| a.ts_unix <= by && answers_at(a.ts_unix, filed);
-    for a in acts.iter().filter(answer) {
+    let mut latest = BTreeMap::new();
+    // Canon counts no word dated before its proposal (canon-core ratify.rs `answers`, private), so neither does this.
+    for a in acts
+        .iter()
+        .filter(|a| a.ts_unix <= by && a.ts_unix >= filed)
+    {
         let K::Position { about, pull, .. } = &a.kind else {
             continue;
         };
-        if about == id.as_str()
-            && latest
-                .get(a.actor.as_str())
-                .is_none_or(|(t, _)| *t <= a.ts_unix)
-        {
+        let later = |(t, _): &(i64, Pull)| *t <= a.ts_unix;
+        if about == id.as_str() && latest.get(a.actor.as_str()).is_none_or(later) {
             latest.insert(a.actor.as_str(), (a.ts_unix, *pull));
         }
     }
@@ -1345,7 +1244,7 @@ fn keys<'a>(actors: impl IntoIterator<Item = &'a &'a str>) -> Vec<String> {
 /// Who turned `asked` (its id, and when it was put) down and why, from canon's refusal `(at, by)`: the objector it
 /// names, or else those of `electorate` who said no.
 fn refusal(
-    (at, by): &(i64, String),
+    (at, by): (i64, &str),
     electorate: &BTreeSet<&str>,
     asked: (&ActId, i64),
     acts: &[&Act],
@@ -1354,11 +1253,11 @@ fn refusal(
         return Refusal {
             why: Turned::Objection,
             by: vec![by],
-            at: *at,
+            at,
         };
     }
     // Each decider's last word by the refusal: a no said after never rewrites who refused it.
-    let stood = last_words(asked, acts, *at);
+    let stood = last_words(asked, acts, at);
     let no = |(actor, pull): (&&str, &Pull)| {
         (*pull == Pull::Against && electorate.contains(actor)).then(|| key(actor))
     };
@@ -1371,7 +1270,7 @@ fn refusal(
             Turned::CantCarry
         },
         by,
-        at: *at,
+        at,
     }
 }
 
