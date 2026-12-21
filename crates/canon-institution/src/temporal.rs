@@ -133,7 +133,7 @@ pub(crate) fn targets(a: &Act) -> &[ActId] {
     }
 }
 /// A missing filing is unplaced. Two distinct rooms at the first instant leave the filing without a unique room.
-type Filings<'a> = BTreeMap<&'a ActId, (i64, Option<&'a Scope>)>;
+pub(crate) type Filings<'a> = BTreeMap<&'a ActId, (i64, Option<&'a Scope>)>;
 /// An author's placement qualifies at writing, or later until anyone speaks to the motion.
 fn placed_by<'a>(log: &'a Log, s: &'a Act) -> Option<(&'a ActId, &'a Scope)> {
     let K::Scoped { commitment, scope } = &s.kind else {
@@ -160,6 +160,21 @@ pub(crate) fn undoes(a: &Act, ids: &BTreeSet<&ActId>) -> bool {
         }
         _ => false,
     }
+}
+/// Each proposal's filing, and each placement made at its first instant (by placement id, of which proposal). The
+/// one decider of where and when a proposal was put: interpret, and the group reader.
+pub(crate) fn filings(log: &Log) -> (Filings<'_>, BTreeMap<&ActId, &ActId>) {
+    let (mut filings, mut first) = (Filings::new(), BTreeMap::new());
+    // Log::from_acts orders by timestamp. Keep ties at the first instant. Later moves stay separate requests.
+    let candidates = |s| Some((s, placed_by(log, s)?));
+    for (s, (id, room)) in log.acts().iter().filter_map(candidates) {
+        let (at, scope) = filings.entry(id).or_insert((s.ts_unix, Some(room)));
+        if *at == s.ts_unix {
+            first.insert(&s.id, id);
+            *scope = scope.filter(|r| *r == room);
+        }
+    }
+    (filings, first)
 }
 fn view(log: &Log, effects: &[Effect], at: i64) -> Result<Projection, String> {
     Projection::from_effects(log, effects, at).map_err(|e| e.to_string())
@@ -424,17 +439,7 @@ pub fn interpret(log: &Log, arrangements: &Arrangements, now: i64) -> Result<Ins
     // Unselected births already pending at activation remain proposals under
     // the declared arrangements, rather than silently becoming active.
     // A proposal is read once its author placed it, with that placement.
-    let mut filings = Filings::new();
-    let mut first = BTreeMap::new();
-    // Log::from_acts orders by timestamp. Keep ties at the first instant. Later moves stay separate requests.
-    let candidates = |s| Some((s, placed_by(log, s)?));
-    for (s, (id, room)) in log.acts().iter().filter_map(candidates) {
-        let (at, scope) = filings.entry(id).or_insert((s.ts_unix, Some(room)));
-        if *at == s.ts_unix {
-            first.insert(&s.id, id);
-            *scope = scope.filter(|r| *r == room);
-        }
-    }
+    let (filings, first) = filings(log);
     let placed = |a: &Act| filings.get(&a.id).map_or(a.ts_unix, |f| f.0);
     let mut remaining: Vec<_> = (log.acts().iter())
         .filter_map(|a| match later.get(&a.id).copied() {

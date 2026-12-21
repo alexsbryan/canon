@@ -478,3 +478,111 @@ fn prose_and_procedures_are_read_apart_from_filings() {
     assert_eq!(r.procedures, [(None, Ratify::Majority)]);
     assert!(!r.unread);
 }
+
+// From the implementation audit's group receipts.
+mod receipts {
+    use super::*;
+    const A: &str = "human:A";
+    const KITCHEN: &str = "house.kitchen";
+
+    fn grant(who: &str, t: i64) -> Act {
+        Act::new(grant_kind(who, HOUSE, None), t, A)
+    }
+    fn place(a: &Act, r: &str, t: i64) -> Act {
+        let (commitment, scope) = (a.id.clone(), room(r));
+        Act::new(K::Scoped { commitment, scope }, t, A)
+    }
+    fn vote(a: &Act, by: &str, t: i64) -> Act {
+        let (about, because) = (a.id.to_string(), "recorded reason".into());
+        Act::new(
+            K::Position {
+                about,
+                citing: None,
+                pull: Pull::Toward,
+                because,
+            },
+            t,
+            by,
+        )
+    }
+    fn roster() -> Vec<Act> {
+        ["human:A", "human:B", "human:C"]
+            .map(|w| grant(w, 1))
+            .to_vec()
+    }
+    fn answer(all: &[Act], t: i64, placed: bool) -> (Outcome, Option<i64>, Option<Excluded>) {
+        let read = read(
+            Edition::WithTerms,
+            &room(HOUSE),
+            &roster(),
+            all,
+            t,
+            |text| {
+                let issuer = A.into();
+                let kind = if placed {
+                    Kind::Placed {
+                        issuer,
+                        required: KITCHEN.into(),
+                    }
+                } else {
+                    Kind::Ordinary
+                };
+                (text == "run J").then(|| Declaration {
+                    scope: Some(room(KITCHEN)),
+                    kind,
+                })
+            },
+        );
+        assert!(!read.unread);
+        let first = read.filings.first().map(|f| f.decision.outcome.clone());
+        let command = all
+            .iter()
+            .find(|a| matches!(&a.kind, K::Assert { text, .. } if text == "run J"));
+        let why = command.and_then(|m| read.excluded.get(m.id.as_str()).copied());
+        (first.unwrap_or(Outcome::Outside), read.next, why)
+    }
+    fn history(rule: &str) -> (Vec<Act>, Act) {
+        let mut all = roster();
+        let kind = K::Ratification {
+            scope: Some(room(KITCHEN)),
+            rule: rule.parse().unwrap(),
+            text: rule.into(),
+            governs: None,
+            personal: None,
+        };
+        let p = Act::new(kind, 10, A);
+        let text = "run J".into();
+        let m = Act::new(
+            K::Assert {
+                text,
+                source: None,
+                from: None,
+            },
+            20,
+            A,
+        );
+        all.extend([p.clone(), vote(&p, "human:B", 11), m.clone()]);
+        (all, m)
+    }
+
+    /// A command first placed in two rooms at once has no room: it is set aside as placed elsewhere, as interpret
+    /// refuses such a proposal, whatever votes it has. Placed once, it carries.
+    #[test]
+    fn a_command_first_placed_in_two_rooms_at_once_is_not_filed() {
+        let (mut all, m) = history("majority");
+        all.extend([place(&m, KITCHEN, 20), vote(&m, "human:B", 21)]);
+        assert_eq!(answer(&all, 21, true).0, Outcome::Agreed(Some(21)));
+        for r in [
+            "house.a", "house.b", "house.c", "house.d", "house.e", "house.f", "house.g", "house.h",
+        ] {
+            let mut both = all.clone();
+            both.push(place(&m, r, 20));
+            let (outcome, _, why) = answer(&both, 21, true);
+            assert_eq!(
+                (outcome, why),
+                (Outcome::Outside, Some(Excluded::PlacedElsewhere)),
+                "{r}"
+            );
+        }
+    }
+}

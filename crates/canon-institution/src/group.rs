@@ -2,7 +2,7 @@
 //! One read of one verified group alternative at a stated time: what the group decided, with the evidence that explains
 //! it. Every room is read here, the main room included. Nothing here issues permission: what a decision lets happen
 //! is its consumer's. The edition is fixed by the consuming contract; no caller-selected rule overrides it.
-use crate::temporal::{effect, targets, undoes};
+use crate::temporal::{effect, filings, targets, undoes};
 use crate::{interpret, waits, AdmissionState, Arrangements};
 use alloc::{
     collections::{BTreeMap, BTreeSet},
@@ -706,6 +706,24 @@ pub fn read<'a>(
     let placing = held.iter().filter(|a| matches!(a.kind, K::Scoped { .. }));
     let placing: Vec<_> = placing.map(|a| (*a).clone()).collect();
     let placed = (!placing.is_empty()).then(|| Log::from_acts(placing).derive_at(at));
+    // Whether a first placement conflicts is interpret's to say (temporal::filings).
+    let log = Log::from_acts(held.iter().map(|a| (*a).clone()).collect());
+    let (filing, first) = filings(&log);
+    let first_placings = |a: &Act| -> Vec<(&ActId, &Scope)> {
+        let at = |s: &&Act| first.get(&s.id) == Some(&&a.id);
+        (log.acts().iter().filter(at))
+            .filter_map(|s| match &s.kind {
+                K::Scoped { scope, .. } => Some((&s.id, scope)),
+                _ => None,
+            })
+            .collect()
+    };
+    // An act and its author's placings of it are set aside together.
+    let mut misplaced = BTreeSet::new();
+    let misplace = |set: &mut BTreeSet<String>, a: &Act, at: &[(&ActId, &Scope)]| {
+        set.insert(a.id.to_string());
+        set.extend(at.iter().map(|(id, _)| id.to_string()));
+    };
     let mut puts = Vec::new();
     for &a in &held {
         let Some((text, old)) = content(a) else {
@@ -715,6 +733,11 @@ pub fn read<'a>(
             continue;
         };
         let filed = if let Kind::Placed { issuer, required } = &kind {
+            // First placed in two rooms at once it has no room, as interpret files it: set aside, never filed.
+            if filing.get(&a.id).is_some_and(|(_, room)| room.is_none()) {
+                misplace(&mut misplaced, a, &first_placings(a));
+                continue;
+            }
             let assigned = placed.as_ref().and_then(|l| l.scope_of(&a.id));
             if assigned.map(Scope::as_str) != Some(required.as_str()) || a.actor != *issuer {
                 continue;
@@ -745,12 +768,6 @@ pub fn read<'a>(
                 _ => None,
             })
             .collect()
-    };
-    // An act and its author's placings of it in its second are set aside together.
-    let mut misplaced = BTreeSet::new();
-    let misplace = |set: &mut BTreeSet<String>, a: &Act, at: &[(&ActId, &Scope)]| {
-        set.insert(a.id.to_string());
-        set.extend(at.iter().map(|(id, _)| id.to_string()));
     };
     for p in puts
         .iter()
