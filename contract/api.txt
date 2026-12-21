@@ -182,6 +182,7 @@ log::Log::len  fn len (& self) -> usize
 log::Log::parse  fn parse (_ : & str) -> Result < Self , ParseError >
 log::Log::push  fn push (& mut self , _ : Act)
 log::Log::render  fn render (& self) -> String
+log::Log::sound  fn sound (_ : & [Act]) -> bool
 log::ParseError  # [derive (Debug)] pub enum ParseError { UnknownVersion { line : usize , found : u32 , } , Malformed { line : usize , detail : String , } , }
 log::ParseError::impl::core :: error :: Error  
 log::ParseError::impl::core :: fmt :: Display  

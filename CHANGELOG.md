@@ -125,6 +125,12 @@ renames that heading to the version, and its section becomes the release notes
 
 ### Added
 
+- `Log::sound(acts)`: whether acts are each as canon writes them, one content
+  and signature per id: no newer than this build, a v3 or v4 body (a key, a
+  signature, refs, a knob) saying so, an id that derives from its body, and
+  never two contents or signatures under one id. A reader checks it before
+  counting a record, since `Log::from_acts` keeps one act per id. Plain v1
+  lines, as canon wrote them before v2, are sound.
 - canon-core reads its count from outside: `Canon::counted` gives each
   person's counted word on a proposal as the tally reads it at a moment (a
   second vote's round included), and `Canon::ratify_if` gives the verdict

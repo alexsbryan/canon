@@ -9,7 +9,7 @@ use alloc::{
     vec::Vec,
 };
 
-use crate::act::{Act, FORMAT_VERSION};
+use crate::act::{Act, FORMAT_VERSION, SIGNED_VERSION, UNSIGNED_VERSION};
 
 #[derive(Debug)]
 pub enum ParseError {
@@ -127,6 +127,21 @@ impl Log {
         let mut seen = alloc::collections::BTreeSet::new();
         acts.retain(|a| seen.insert(a.id.clone()));
         Self { acts }
+    }
+
+    /// Whether `acts` are each as canon writes them, one content and signature per id: what a reader checks before
+    /// counting any, since [`Log::from_acts`] keeps one act per id and a parsed line need not match its id. A plain
+    /// line may say v1, as canon wrote them before v2; a v3 or v4 body must say so, or older readers misread it.
+    pub fn sound(acts: &[Act]) -> bool {
+        let mut seen = alloc::collections::BTreeMap::new();
+        acts.iter().all(|a| {
+            let content = (crate::sign::digest(a), &a.sig);
+            a.v <= FORMAT_VERSION
+                && a.kind.min_version() <= a.v.max(UNSIGNED_VERSION)
+                && (a.v >= SIGNED_VERSION || (a.sig.is_none() && a.refs.is_empty()))
+                && Act::new(a.kind.clone(), a.ts_unix, a.actor.clone()).id == a.id
+                && *seen.entry(&a.id).or_insert(content.clone()) == content
+        })
     }
 
     /// Append one act, preserving order and ignoring an exact duplicate.

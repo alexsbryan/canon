@@ -59,6 +59,66 @@ fn duplicate_acts_collapse_so_union_merge_is_safe() {
 }
 
 #[test]
+fn a_reader_counts_acts_only_as_canon_writes_them_one_content_per_id() {
+    let a = assert_c("one rule", 100);
+    assert!(
+        Log::sound(&[a.clone(), a.clone()]),
+        "a merge's duplicate is one act"
+    );
+    let with = |f: &dyn Fn(&mut Act)| {
+        let mut b = a.clone();
+        f(&mut b);
+        b
+    };
+    let signed = with(&|b| (b.v, b.sig) = (SIGNED_VERSION, Some("sig".into())));
+    assert!(
+        Log::sound(core::slice::from_ref(&signed)),
+        "a signed act at the signed version"
+    );
+    // canon wrote v1 lines before v2 split the ops, and its frozen history still holds them.
+    let history = include_str!("../../../fixtures/pre-signing/acts.jsonl");
+    let history = Log::parse(history).expect("canon's own history parses");
+    assert!(history.acts().iter().any(|a| a.v == 1));
+    assert!(Log::sound(history.acts()), "canon's own history");
+    let mut key = Act::new(
+        ActKind::Key {
+            keys: Vec::new(),
+            prior: Vec::new(),
+        },
+        1,
+        "human:sam",
+    );
+    let unsound = [
+        ("newer than this build", with(&|b| b.v = FORMAT_VERSION + 1)),
+        (
+            "signed below the signed version",
+            with(&|b| b.sig = Some("sig".into())),
+        ),
+        (
+            "refs below the signed version",
+            with(&|b| _ = b.refs.insert(a.id.clone(), "d".into())),
+        ),
+        ("a time not its id's", with(&|b| b.ts_unix += 1)),
+        ("older than its body reads", {
+            key.v = UNSIGNED_VERSION;
+            key
+        }),
+    ];
+    for (why, b) in unsound {
+        assert!(!Log::sound(&[b]), "{why}");
+    }
+    let resigned = with(&|b| (b.v, b.sig) = (SIGNED_VERSION, Some("other".into())));
+    assert!(
+        !Log::sound(&[signed, resigned]),
+        "two signatures under one id"
+    );
+    assert!(
+        !Log::sound(&[a.clone(), with(&|b| b.v = SIGNED_VERSION)]),
+        "two versions under one id"
+    );
+}
+
+#[test]
 fn supersede_retires_the_old_and_records_what_replaced_it() {
     let old = assert_c("quiet hours at 11", 100);
     let new = Act::new(
