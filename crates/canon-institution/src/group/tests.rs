@@ -585,4 +585,18 @@ mod receipts {
             );
         }
     }
+
+    /// With nothing appended, a consent wait's end is when the reading next changes.
+    #[test]
+    fn a_waiting_consent_is_the_next_recheck() {
+        let (all, _) = history("consent:1d");
+        let due = 20 + 86_400;
+        let (before, next, _) = answer(&all, due - 1, false);
+        assert!(
+            matches!(before, Outcome::Waiting(ref p) if p.deadline == Some(due)),
+            "{before:?}"
+        );
+        assert_eq!(next, Some(due));
+        assert_eq!(answer(&all, due, false).0, Outcome::Agreed(Some(due)));
+    }
 }

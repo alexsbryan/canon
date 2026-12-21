@@ -21,7 +21,7 @@ pub enum Edition {
     BeforeSameSecond,
     /// Answers count from the filing second.
     AtFiling,
-    /// As `AtFiling`, and a grant's term end and a waiting room change's wait end are rechecks.
+    /// As `AtFiling`, and a grant's term end and every wait's end (a setting's, a room change's) are rechecks.
     WithTerms,
 }
 
@@ -887,7 +887,7 @@ pub fn read<'a>(
         };
         filings.push(decision);
     }
-    let others = events
+    let others: Vec<_> = events
         .iter()
         .filter(|a| {
             a.ts_unix <= at
@@ -919,7 +919,7 @@ pub fn read<'a>(
         (away(since) || away(at) || moments.any(away)).then_some(Absence::SinceAgreement)
     };
 
-    let filings = puts
+    let filings: Vec<Filed> = puts
         .into_iter()
         .zip(filings)
         .map(|(p, decision)| Filed {
@@ -937,9 +937,19 @@ pub fn read<'a>(
         }
         _ => None,
     });
+    // A wait's end changes the reading with nothing appended, as interpret's own `next` says.
+    let decisions = filings
+        .iter()
+        .map(|f| &f.decision)
+        .chain(others.iter().map(|(_, d)| d));
+    let waits = decisions.filter_map(|d| match &d.outcome {
+        Outcome::Waiting(p) if edition == Edition::WithTerms => p.deadline,
+        _ => None,
+    });
     let next = (all.iter().map(|a| a.ts_unix))
         .chain(terms)
         .chain(next_room)
+        .chain(waits)
         .filter(|t| *t > at)
         .min();
     Reading {

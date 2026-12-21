@@ -67,7 +67,7 @@ every winner, filing time, electorate and rule. A placed command its author
 first placed in two rooms at once has no room, as `interpret` files it: it is
 set aside as placed elsewhere, never filed. The `Edition` is the consuming
 contract's: whether an answer in the filing second counts, and whether room
-terms and waits are rechecks. The result is typed, and only `read` constructs
+terms and every wait's end are rechecks. The result is typed, and only `read` constructs
 one. Nothing in it is a permission.
 
 ## Temporal admission
