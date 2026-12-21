@@ -426,11 +426,12 @@ impl<'a> Reader<'a> {
         let mut cuts: BTreeSet<_> = waits(rule, q.2, &self.stated).into_iter().collect();
         cuts.extend(input.iter().map(|a| a.ts_unix));
         cuts.insert(until);
-        for cut in cuts.into_iter().filter(|t| *t >= q.2 && *t <= until) {
-            let then = input
-                .iter()
-                .copied()
-                .filter(|a| a.ts_unix <= cut || self.members.contains(a));
+        // As interpret reads time: a moment's motions settle before that moment's acts apply.
+        let moments = cuts.into_iter().filter(|t| *t >= q.2 && *t <= until);
+        for (cut, applied) in moments.flat_map(|t| [(t, false), (t, true)]) {
+            let then = input.iter().copied().filter(|a| {
+                a.ts_unix < cut || (applied && a.ts_unix == cut) || self.members.contains(a)
+            });
             let snapshot = Log::from_acts(then.chain([q.0]).cloned().collect()).derive_at(cut);
             match snapshot.ratify_under(rule, &Self::asked(q), cut) {
                 Verdict::Ratified { since, .. } if since <= cut => return Settled::Agreed(since),

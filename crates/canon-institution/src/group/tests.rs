@@ -493,12 +493,15 @@ mod receipts {
         Act::new(K::Scoped { commitment, scope }, t, A)
     }
     fn vote(a: &Act, by: &str, t: i64) -> Act {
+        word(a, by, t, Pull::Toward)
+    }
+    fn word(a: &Act, by: &str, t: i64, pull: Pull) -> Act {
         let (about, because) = (a.id.to_string(), "recorded reason".into());
         Act::new(
             K::Position {
                 about,
                 citing: None,
-                pull: Pull::Toward,
+                pull,
                 because,
             },
             t,
@@ -598,5 +601,33 @@ mod receipts {
         );
         assert_eq!(next, Some(due));
         assert_eq!(answer(&all, due, false).0, Outcome::Agreed(Some(due)));
+    }
+
+    /// A moment's motions settle before that moment's acts apply, as interpret reads time: an objection stamped at the
+    /// very second a second round ends is too late, as one a second later is.
+    #[test]
+    fn an_objection_at_a_rounds_end_is_too_late() {
+        let (all, m) = history("twice:1d:consent:1d");
+        let due = 20 + 3 * 86_400;
+        assert!(matches!(
+            answer(&all, due - 1, false).0,
+            Outcome::Waiting(_)
+        ));
+        assert_eq!(answer(&all, due, false).0, Outcome::Agreed(Some(due)));
+        for late in [due, due + 1] {
+            let mut objected = all.clone();
+            objected.push(word(&m, "human:B", late, Pull::Against));
+            assert_eq!(
+                answer(&objected, late, false).0,
+                Outcome::Agreed(Some(due)),
+                "objection at {late}"
+            );
+        }
+        let mut early = all;
+        early.push(word(&m, "human:B", due - 1, Pull::Against));
+        assert!(
+            matches!(answer(&early, due, false).0, Outcome::Refused(_)),
+            "objection a second before"
+        );
     }
 }

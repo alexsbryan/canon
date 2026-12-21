@@ -63,7 +63,9 @@ the rooms' history and procedures in force, each act it did not read and why,
 whether any part could not be interpreted, and when the same record can next
 read differently. `decode` says only what a setting's text declares (its room,
 and a seat, a placed command or a requirement about a member); canon derives
-every winner, filing time, electorate and rule. A placed command its author
+every winner, filing time, electorate and rule, reading time as `interpret` does:
+a moment's motions settle before that moment's acts apply, so an objection at
+the very second a wait ends is too late. A placed command its author
 first placed in two rooms at once has no room, as `interpret` files it: it is
 set aside as placed elsewhere, never filed. The `Edition` is the consuming
 contract's: whether an answer in the filing second counts, and whether room
