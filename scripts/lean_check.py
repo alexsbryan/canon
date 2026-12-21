@@ -17,14 +17,17 @@ from pathlib import Path
 CAPS = {
     "canon-core": 4416,
     "canon-readers": 677,
-    "canon-institution": 747,
+    "canon-institution": 1794,
     "canon-cli": 15597,
     "canon-contract": 220,
 }
 # Institution envelope 21,350 + operator-approved 300 for browser setup/UI-1–4.
 # Shared staged initialization replaces CLI-only setup; native forms reuse review
 # and explanation helpers rather than introducing a frontend/application platform.
-TOTAL_CAP = 21650
+# canon-institution 747 -> 1794 and the total 21650 -> 22677 (operator, 2026-12-21):
+# canon reads a group's governance itself (group::read) so Eudoxia keeps no copy of it.
+# Economized 1233 -> 1127 lines; the count's mirror moved into two canon-core calls.
+TOTAL_CAP = 22677
 
 TEST_FILE = re.compile(r"(^|/)tests?(_\w+)?\.rs$|_tests?\.rs$|(^|/)testing\.rs$|(^|/)tests/")
 TEST_MOD = re.compile(r"^\s*#\[cfg\(test\)\]\s*$")
